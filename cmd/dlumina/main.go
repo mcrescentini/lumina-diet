@@ -80,10 +80,10 @@ Run "dlumina optimize -h" for flags.
 
 type batchFlags struct {
 	level, out, suffix, conflict, resize, progressive, metadata string
-	replace, noStructure, noSkip, force, srgb, json, dryRun      bool
-	noRecursive, videos, heic, photos, allowSecondary            bool
-	jobs                                                         int
-	minSaving                                                    float64
+	replace, noStructure, noSkip, force, srgb, json, dryRun     bool
+	noRecursive, videos, heic, photos, allowSecondary           bool
+	jobs                                                        int
+	minSaving                                                   float64
 }
 
 func parseLevel(s string) (engine.Level, error) {

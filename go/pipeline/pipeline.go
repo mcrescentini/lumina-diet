@@ -64,7 +64,9 @@ type Plan struct {
 	Heic      bool
 	Videos    bool
 	Source    string // "app", "cli", automation id
-	Video     VideoProcessor
+	// Root overrides the structure root for single-file inputs (watched folders).
+	Root  string
+	Video VideoProcessor
 	// CopySkipped copies unchanged originals into the output folder (folder mode),
 	// so the export folder is complete.
 	CopySkipped bool
@@ -167,6 +169,9 @@ func Scan(ctx context.Context, p Plan) ([]Item, error) {
 			return
 		}
 		seen[abs] = true
+		if p.Root != "" {
+			root = p.Root
+		}
 		items = append(items, Item{Path: abs, Root: root, Kind: kind, Format: format, Size: fi.Size()})
 	}
 	for _, in := range p.Inputs {
@@ -462,4 +467,14 @@ func HumanBytes(n int64) string {
 		exp++
 	}
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
+}
+
+// SummaryLine is a short human-readable summary (English; the UI localizes its own).
+func SummaryLine(s Summary) string {
+	saved := s.BytesIn - s.BytesOut
+	pct := 0.0
+	if s.BytesIn > 0 {
+		pct = 100 * float64(saved) / float64(s.BytesIn)
+	}
+	return fmt.Sprintf("%d optimized, %d skipped, %d failed — saved %s (%.0f%%)", s.OK, s.Skipped, s.Failed, HumanBytes(saved), pct)
 }

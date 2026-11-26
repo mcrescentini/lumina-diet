@@ -89,7 +89,7 @@ func New(ffmpeg string) (*Processor, error) {
 	p := &Processor{FFmpeg: ffmpeg, FFprobe: probe, MinSaving: 0.05}
 	encs, _ := exec.Command(ffmpeg, "-hide_banner", "-encoders").Output()
 	for _, c := range candidates[runtime.GOOS] {
-		if regexp.MustCompile(`\s` + c.Name + `\s`).Match(encs) && p.encoderWorks(c) {
+		if regexp.MustCompile(`\s`+c.Name+`\s`).Match(encs) && p.encoderWorks(c) {
 			p.Encoder = c
 			break
 		}
@@ -157,12 +157,12 @@ func (p *Processor) Probe(ctx context.Context, path string) (Info, error) {
 	}
 	var j struct {
 		Streams []struct {
-			CodecType  string `json:"codec_type"`
-			CodecName  string `json:"codec_name"`
-			Width      int    `json:"width"`
-			Height     int    `json:"height"`
-			BitRate    string `json:"bit_rate"`
-			AvgFrame   string `json:"avg_frame_rate"`
+			CodecType   string `json:"codec_type"`
+			CodecName   string `json:"codec_name"`
+			Width       int    `json:"width"`
+			Height      int    `json:"height"`
+			BitRate     string `json:"bit_rate"`
+			AvgFrame    string `json:"avg_frame_rate"`
 			Disposition struct {
 				AttachedPic int `json:"attached_pic"`
 			} `json:"disposition"`
