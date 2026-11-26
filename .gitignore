@@ -1,0 +1,23 @@
+# Build
+/build/
+/dist/
+/app/build/bin/
+/app/frontend/node_modules/
+/app/frontend/dist/
+*.o
+*.a
+*.dylib
+*.so
+*.dll
+*.exe
+
+# Bench data (private photos)
+/bench/dataset/
+/bench/ref/
+/bench/out/
+
+# Editors / OS
+.DS_Store
+.vscode/
+.idea/
+*.swp

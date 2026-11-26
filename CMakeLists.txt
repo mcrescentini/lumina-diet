@@ -1,0 +1,38 @@
+cmake_minimum_required(VERSION 3.24)
+project(DietLumina VERSION 0.1.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+option(DL_BUILD_TESTS "Build Diet Lumina core tests" ON)
+option(DL_ASAN "Build with AddressSanitizer + UBSan" OFF)
+
+if(DL_ASAN AND NOT MSVC)
+  add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
+  add_link_options(-fsanitize=address,undefined)
+endif()
+
+# --- jpegli (vendored, static) ----------------------------------------------
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_DEVTOOLS OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_BENCHMARK OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_DOXYGEN OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_MANPAGES OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_JNI OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_SJPEG OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_OPENEXR OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_FUZZERS OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_SKCMS OFF CACHE BOOL "" FORCE)
+set(JPEGLI_ENABLE_TCMALLOC OFF CACHE BOOL "" FORCE)
+set(JPEGLI_FORCE_SYSTEM_HWY ON CACHE BOOL "")
+set(JPEGLI_FORCE_SYSTEM_LCMS2 ON CACHE BOOL "")
+set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
+add_subdirectory(third_party/jpegli EXCLUDE_FROM_ALL)
+
+if(DL_BUILD_TESTS)
+  enable_testing()
+endif()
+add_subdirectory(core)
