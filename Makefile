@@ -27,3 +27,5 @@ lint:
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+# Optional video tests need ffmpeg; the CLI binary goes to $(BUILD_DIR)/bin/dlumina.

@@ -1,4 +1,9 @@
 // Port of SSIMULACRA 2 — see ssim2.h for attribution and license.
+//
+// Memory-efficient implementation: every scale is processed as a stream of rows
+// (the recursive Gaussian only needs a small ring of rows), and each XYB channel
+// is computed on its own thread. Peak memory is ~8 bytes per pixel (the linear
+// pyramid for scales >= 1) instead of ~150 bytes per pixel for a planar version.
 #include "ssim2.h"
 
 #include <algorithm>
@@ -14,21 +19,7 @@ namespace {
 
 constexpr float kC2 = 0.0009f;
 constexpr int kNumScales = 6;
-constexpr size_t kParallelMinPixels = 1u << 20;
-
-// Runs fn(i) for i in [0, n) on up to n threads (inline for small work).
-template <typename F>
-void ParallelFor(int n, size_t work_pixels, F&& fn) {
-  if (work_pixels < kParallelMinPixels || n <= 1) {
-    for (int i = 0; i < n; ++i) fn(i);
-    return;
-  }
-  std::vector<std::thread> th;
-  th.reserve(size_t(n - 1));
-  for (int i = 1; i < n; ++i) th.emplace_back([&fn, i] { fn(i); });
-  fn(0);
-  for (auto& t : th) t.join();
-}
+constexpr size_t kParallelMinPixels = 1u << 18;
 
 struct Plane3 {
   size_t w = 0, h = 0;
@@ -118,131 +109,178 @@ void Blur1D(const RecursiveGaussian& rg, const float* in, float* out, ptrdiff_t 
   }
 }
 
-// 2D blur of one plane (w x h) using scratch buffers.
-void BlurPlane(const float* in, float* out, size_t w, size_t h, std::vector<float>& tmp,
-               std::vector<float>& state) {
-  const RecursiveGaussian& rg = Gauss();
-  tmp.resize(w * h);
-  for (size_t y = 0; y < h; ++y) Blur1D(rg, in + y * w, tmp.data() + y * w, ptrdiff_t(w));
-  // Vertical pass, row-oriented for cache friendliness.
-  state.assign(6 * w, 0.0f);
-  float* prev[3] = {state.data(), state.data() + w, state.data() + 2 * w};
-  float* prev2[3] = {state.data() + 3 * w, state.data() + 4 * w, state.data() + 5 * w};
-  const ptrdiff_t N = rg.radius, H = ptrdiff_t(h);
-  std::vector<float> sum(w);
-  for (ptrdiff_t n = -N + 1; n < H; ++n) {
-    const ptrdiff_t top = n - N - 1, bottom = n + N - 1;
-    const float* rt = top >= 0 ? tmp.data() + size_t(top) * w : nullptr;
-    const float* rb = bottom < H ? tmp.data() + size_t(bottom) * w : nullptr;
-    for (size_t x = 0; x < w; ++x) sum[x] = (rt ? rt[x] : 0.0f) + (rb ? rb[x] : 0.0f);
-    float* o = n >= 0 ? out + size_t(n) * w : nullptr;
-    for (size_t x = 0; x < w; ++x) {
+// Streaming 2D recursive Gaussian: push rows top to bottom, get blurred rows out
+// with a lag of radius-1 rows; Flush() emits the remaining rows.
+class StreamBlur {
+ public:
+  StreamBlur(size_t w, size_t h) : w_(w), h_(ptrdiff_t(h)) {
+    const RecursiveGaussian& rg = Gauss();
+    n_ = rg.radius;
+    ring_size_ = size_t(2 * n_ + 2);
+    ring_.assign(ring_size_ * w_, 0.0f);
+    state_.assign(6 * w_, 0.0f);
+    next_ = -n_ + 1;
+  }
+  // Returns true when `out` received row (pushed_index - radius + 1).
+  bool Push(const float* in, float* out) {
+    Blur1D(Gauss(), in, ring_.data() + (size_t(rows_in_) % ring_size_) * w_, ptrdiff_t(w_));
+    ++rows_in_;
+    bool emitted = false;
+    while (next_ + n_ - 1 < rows_in_ && next_ < h_) emitted |= Step(out);
+    return emitted;
+  }
+  bool Flush(float* out) {
+    if (next_ >= h_) return false;
+    while (next_ < h_) {
+      if (Step(out)) return true;
+    }
+    return false;
+  }
+
+ private:
+  bool Step(float* out) {
+    const RecursiveGaussian& rg = Gauss();
+    const ptrdiff_t n = next_++;
+    const ptrdiff_t top = n - n_ - 1, bottom = n + n_ - 1;
+    const float* rt = top >= 0 ? ring_.data() + (size_t(top) % ring_size_) * w_ : nullptr;
+    const float* rb =
+        (bottom < h_ && bottom < rows_in_) ? ring_.data() + (size_t(bottom) % ring_size_) * w_ : nullptr;
+    float* prev[3] = {state_.data(), state_.data() + w_, state_.data() + 2 * w_};
+    float* prev2[3] = {state_.data() + 3 * w_, state_.data() + 4 * w_, state_.data() + 5 * w_};
+    const bool emit = n >= 0;
+    for (size_t x = 0; x < w_; ++x) {
+      const float sum = (rt ? rt[x] : 0.0f) + (rb ? rb[x] : 0.0f);
       float acc = 0;
       for (int k = 0; k < 3; ++k) {
-        const float v = rg.n2[k] * sum[x] - rg.d1[k] * prev[k][x] - prev2[k][x];
+        const float v = rg.n2[k] * sum - rg.d1[k] * prev[k][x] - prev2[k][x];
         prev2[k][x] = prev[k][x];
         prev[k][x] = v;
         acc += v;
       }
-      if (o) o[x] = acc;
+      if (emit) out[x] = acc;
+    }
+    return emit;
+  }
+
+  size_t w_;
+  ptrdiff_t h_;
+  ptrdiff_t n_ = 0;
+  size_t ring_size_ = 0;
+  std::vector<float> ring_, state_;
+  ptrdiff_t rows_in_ = 0, next_ = 0;
+};
+
+// ---- Linear sources -------------------------------------------------------
+const std::vector<float>& LinLut(bool wide) {
+  static const std::vector<float> l8 = [] {
+    std::vector<float> l(256);
+    for (int i = 0; i < 256; ++i) l[size_t(i)] = SrgbToLinear(float(i) / 255.0f);
+    return l;
+  }();
+  static const std::vector<float> l16 = [] {
+    std::vector<float> l(65536);
+    for (int i = 0; i < 65536; ++i) l[size_t(i)] = SrgbToLinear(float(i) / 65535.0f);
+    return l;
+  }();
+  return wide ? l16 : l8;
+}
+
+// Writes linear RGB of row y of an 8/16-bit image into r, g, b.
+void ImageLinearRow(const Image& img, size_t y, float* r, float* g, float* b) {
+  const std::vector<float>& lut = LinLut(img.bytes_per_sample == 2);
+  const uint8_t* s = img.row(uint32_t(y));
+  float* dst[3] = {r, g, b};
+  for (uint32_t x = 0; x < img.width; ++x) {
+    for (int c = 0; c < 3; ++c) {
+      const size_t idx = size_t(x) * img.channels + (img.channels == 1 ? 0 : size_t(c));
+      uint32_t v;
+      if (img.bytes_per_sample == 2) {
+        uint16_t w16;
+        std::memcpy(&w16, s + idx * 2, 2);
+        v = w16;
+      } else {
+        v = s[idx];
+      }
+      dst[c][x] = lut[v];
     }
   }
 }
 
-void Blur3(const Plane3& in, Plane3* out, std::vector<float>& /*tmp*/, std::vector<float>& /*st*/) {
-  out->Alloc(in.w, in.h);
-  ParallelFor(3, in.w * in.h, [&](int c) {
-    std::vector<float> tmp, st;
-    BlurPlane(in.p[c].data(), out->p[c].data(), in.w, in.h, tmp, st);
-  });
+// Linear pyramid levels 1..5 (level 0 is read from the image on the fly).
+struct Pyramid {
+  std::vector<Plane3> levels;  // levels[0] = scale 1
+};
+
+void Downsample2Row(const float* a, const float* b, size_t w, float* out) {
+  const size_t ow = (w + 1) / 2;
+  for (size_t ox = 0; ox < ow; ++ox) {
+    const size_t x0 = ox * 2, x1 = std::min(ox * 2 + 1, w - 1);
+    out[ox] = 0.25f * (a[x0] + a[x1] + b[x0] + b[x1]);
+  }
 }
 
-// ---- Color --------------------------------------------------------------
-void ToLinear(const Image& img, Plane3* out) {
-  out->Alloc(img.width, img.height);
-  std::vector<float> lut(img.bytes_per_sample == 2 ? 65536 : 256);
-  for (size_t i = 0; i < lut.size(); ++i) lut[i] = SrgbToLinear(float(i) / float(lut.size() - 1));
-  for (uint32_t y = 0; y < img.height; ++y) {
-    const uint8_t* s = img.row(y);
-    for (uint32_t x = 0; x < img.width; ++x) {
-      for (int c = 0; c < 3; ++c) {
-        const size_t idx = size_t(x) * img.channels + (img.channels == 1 ? 0 : size_t(c));
-        uint32_t v;
-        if (img.bytes_per_sample == 2) {
-          uint16_t w16;
-          std::memcpy(&w16, s + idx * 2, 2);
-          v = w16;
-        } else {
-          v = s[idx];
-        }
-        out->row(c, y)[x] = lut[v];
+Pyramid BuildPyramid(const Image& img) {
+  Pyramid p;
+  size_t w = img.width, h = img.height;
+  // Level 1 from the image, streaming two rows at a time.
+  {
+    const size_t ow = (w + 1) / 2, oh = (h + 1) / 2;
+    if (ow < 8 || oh < 8) return p;
+    Plane3 l1;
+    l1.Alloc(ow, oh);
+    std::vector<float> ra[3], rb[3];
+    for (int c = 0; c < 3; ++c) {
+      ra[c].resize(w);
+      rb[c].resize(w);
+    }
+    for (size_t oy = 0; oy < oh; ++oy) {
+      ImageLinearRow(img, oy * 2, ra[0].data(), ra[1].data(), ra[2].data());
+      ImageLinearRow(img, std::min(oy * 2 + 1, h - 1), rb[0].data(), rb[1].data(), rb[2].data());
+      for (int c = 0; c < 3; ++c) Downsample2Row(ra[c].data(), rb[c].data(), w, l1.row(c, oy));
+    }
+    p.levels.push_back(std::move(l1));
+  }
+  for (int s = 2; s < kNumScales; ++s) {
+    const Plane3& prev = p.levels.back();
+    const size_t ow = (prev.w + 1) / 2, oh = (prev.h + 1) / 2;
+    if (ow < 8 || oh < 8) break;
+    Plane3 n;
+    n.Alloc(ow, oh);
+    for (int c = 0; c < 3; ++c) {
+      for (size_t oy = 0; oy < oh; ++oy) {
+        Downsample2Row(prev.row(c, oy * 2), prev.row(c, std::min(oy * 2 + 1, prev.h - 1)), prev.w,
+                       n.row(c, oy));
       }
     }
+    p.levels.push_back(std::move(n));
   }
+  return p;
 }
 
-// Linear sRGB -> XYB (opsin), then rescaled to a positive ~0..1 range.
-void LinearToPositiveXYB(const Plane3& lin, Plane3* xyb) {
+// Linear sRGB -> positive XYB channel `c` for one row.
+void XybRow(const float* r, const float* g, const float* b, size_t w, int c, float* out) {
   constexpr float kM02 = 0.078f, kM00 = 0.30f, kM01 = 1.0f - kM02 - kM00;
   constexpr float kM12 = 0.078f, kM10 = 0.23f, kM11 = 1.0f - kM12 - kM10;
   constexpr float kM20 = 0.24342268924547819f, kM21 = 0.20476744424496821f,
                   kM22 = 1.0f - kM20 - kM21;
   constexpr float kBias = 0.0037930732552754493f;
-  const float neg_cbrt_bias = -std::cbrt(kBias);
-  xyb->Alloc(lin.w, lin.h);
-  const size_t n = lin.w * lin.h;
-  const float* r = lin.p[0].data();
-  const float* g = lin.p[1].data();
-  const float* b = lin.p[2].data();
-  float* X = xyb->p[0].data();
-  float* Y = xyb->p[1].data();
-  float* B = xyb->p[2].data();
-  const int chunks = n >= kParallelMinPixels ? 4 : 1;
-  ParallelFor(chunks, n, [&](int ci) {
-  const size_t i0 = n * size_t(ci) / size_t(chunks), i1 = n * size_t(ci + 1) / size_t(chunks);
-  for (size_t i = i0; i < i1; ++i) {
-    float m0 = kM00 * r[i] + kM01 * g[i] + kM02 * b[i] + kBias;
-    float m1 = kM10 * r[i] + kM11 * g[i] + kM12 * b[i] + kBias;
-    float m2 = kM20 * r[i] + kM21 * g[i] + kM22 * b[i] + kBias;
-    m0 = std::cbrt(std::max(m0, 0.0f)) + neg_cbrt_bias;
-    m1 = std::cbrt(std::max(m1, 0.0f)) + neg_cbrt_bias;
-    m2 = std::cbrt(std::max(m2, 0.0f)) + neg_cbrt_bias;
+  static const float neg_cbrt_bias = -std::cbrt(kBias);
+  for (size_t i = 0; i < w; ++i) {
+    const float m0 = std::cbrt(std::max(kM00 * r[i] + kM01 * g[i] + kM02 * b[i] + kBias, 0.0f)) +
+                     neg_cbrt_bias;
+    const float m1 = std::cbrt(std::max(kM10 * r[i] + kM11 * g[i] + kM12 * b[i] + kBias, 0.0f)) +
+                     neg_cbrt_bias;
     const float x = 0.5f * (m0 - m1);
     const float y = 0.5f * (m0 + m1);
-    // MakePositiveXYB
-    B[i] = (m2 - y) + 0.55f;
-    X[i] = x * 14.f + 0.42f;
-    Y[i] = y + 0.01f;
-  }
-  });
-}
-
-void Downsample2(const Plane3& in, Plane3* out) {
-  const size_t ow = (in.w + 1) / 2, oh = (in.h + 1) / 2;
-  out->Alloc(ow, oh);
-  for (int c = 0; c < 3; ++c) {
-    for (size_t oy = 0; oy < oh; ++oy) {
-      float* ro = out->row(c, oy);
-      for (size_t ox = 0; ox < ow; ++ox) {
-        float sum = 0;
-        for (size_t iy = 0; iy < 2; ++iy) {
-          for (size_t ix = 0; ix < 2; ++ix) {
-            const size_t x = std::min(ox * 2 + ix, in.w - 1);
-            const size_t y = std::min(oy * 2 + iy, in.h - 1);
-            sum += in.row(c, y)[x];
-          }
-        }
-        ro[ox] = sum * 0.25f;
-      }
+    if (c == 0) {
+      out[i] = x * 14.f + 0.42f;
+    } else if (c == 1) {
+      out[i] = y + 0.01f;
+    } else {
+      const float m2 = std::cbrt(std::max(kM20 * r[i] + kM21 * g[i] + kM22 * b[i] + kBias, 0.0f)) +
+                       neg_cbrt_bias;
+      out[i] = (m2 - y) + 0.55f;
     }
-  }
-}
-
-void Multiply(const Plane3& a, const Plane3& b, Plane3* out) {
-  out->Alloc(a.w, a.h);
-  for (int c = 0; c < 3; ++c) {
-    const size_t n = a.w * a.h;
-    for (size_t i = 0; i < n; ++i) out->p[c][i] = a.p[c][i] * b.p[c][i];
   }
 }
 
@@ -252,55 +290,89 @@ inline double Quartic(double x) {
 }
 
 struct ScaleScores {
-  double avg_ssim[6];
-  double avg_edgediff[12];
+  double avg_ssim[6] = {0};
+  double avg_edgediff[12] = {0};
 };
 
-void SsimMap(const Plane3& m1, const Plane3& m2, const Plane3& s11, const Plane3& s22,
-             const Plane3& s12, double* plane_averages) {
-  const double one_per_pixels = 1.0 / double(m1.w * m1.h);
-  ParallelFor(3, m1.w * m1.h, [&](int c) {
-    double sum0 = 0, sum1 = 0;
-    const size_t n = m1.w * m1.h;
-    for (size_t i = 0; i < n; ++i) {
-      const float mu1 = m1.p[c][i], mu2 = m2.p[c][i];
+// Accumulates SSIM and edge-difference norms for one channel at one scale.
+class ChannelScale {
+ public:
+  ChannelScale(size_t w, size_t h)
+      : w_(w), h_(h), b11_(w, h), b22_(w, h), b12_(w, h), bm1_(w, h), bm2_(w, h) {
+    ring_ = size_t(2 * Gauss().radius + 2);
+    x1_.assign(ring_ * w, 0.0f);
+    x2_.assign(ring_ * w, 0.0f);
+    tmp_.resize(w);
+    for (auto& o : out_) o.resize(w);
+  }
+  void Push(const float* a, const float* b) {
+    std::memcpy(x1_.data() + (in_ % ring_) * w_, a, w_ * sizeof(float));
+    std::memcpy(x2_.data() + (in_ % ring_) * w_, b, w_ * sizeof(float));
+    ++in_;
+    bool e = false;
+    for (size_t i = 0; i < w_; ++i) tmp_[i] = a[i] * a[i];
+    e = b11_.Push(tmp_.data(), out_[0].data());
+    for (size_t i = 0; i < w_; ++i) tmp_[i] = b[i] * b[i];
+    b22_.Push(tmp_.data(), out_[1].data());
+    for (size_t i = 0; i < w_; ++i) tmp_[i] = a[i] * b[i];
+    b12_.Push(tmp_.data(), out_[2].data());
+    bm1_.Push(a, out_[3].data());
+    bm2_.Push(b, out_[4].data());
+    if (e) Consume();
+  }
+  void Finish(double* ssim2, double* edge4) {
+    while (b11_.Flush(out_[0].data())) {
+      b22_.Flush(out_[1].data());
+      b12_.Flush(out_[2].data());
+      bm1_.Flush(out_[3].data());
+      bm2_.Flush(out_[4].data());
+      Consume();
+    }
+    const double inv = 1.0 / double(w_ * h_);
+    ssim2[0] = inv * ss_[0];
+    ssim2[1] = std::sqrt(std::sqrt(inv * ss_[1]));
+    edge4[0] = inv * ed_[0];
+    edge4[1] = std::sqrt(std::sqrt(inv * ed_[1]));
+    edge4[2] = inv * ed_[2];
+    edge4[3] = std::sqrt(std::sqrt(inv * ed_[3]));
+  }
+
+ private:
+  void Consume() {
+    const size_t y = out_row_++;
+    const float* s11 = out_[0].data();
+    const float* s22 = out_[1].data();
+    const float* s12 = out_[2].data();
+    const float* m1 = out_[3].data();
+    const float* m2 = out_[4].data();
+    const float* i1 = x1_.data() + (y % ring_) * w_;
+    const float* i2 = x2_.data() + (y % ring_) * w_;
+    for (size_t x = 0; x < w_; ++x) {
+      const float mu1 = m1[x], mu2 = m2[x];
       const float mu11 = mu1 * mu1, mu22 = mu2 * mu2, mu12 = mu1 * mu2;
       const float num_m = 1.0f - (mu1 - mu2) * (mu1 - mu2);
-      const float num_s = 2 * (s12.p[c][i] - mu12) + kC2;
-      const float denom_s = (s11.p[c][i] - mu11) + (s22.p[c][i] - mu22) + kC2;
+      const float num_s = 2 * (s12[x] - mu12) + kC2;
+      const float denom_s = (s11[x] - mu11) + (s22[x] - mu22) + kC2;
       double d = 1.0 - (num_m * num_s / denom_s);
       d = std::max(d, 0.0);
-      sum0 += d;
-      sum1 += Quartic(d);
-    }
-    plane_averages[c * 2] = one_per_pixels * sum0;
-    plane_averages[c * 2 + 1] = std::sqrt(std::sqrt(one_per_pixels * sum1));
-  });
-}
-
-void EdgeDiffMap(const Plane3& img1, const Plane3& mu1, const Plane3& img2, const Plane3& mu2,
-                 double* plane_averages) {
-  const double one_per_pixels = 1.0 / double(img1.w * img1.h);
-  ParallelFor(3, img1.w * img1.h, [&](int c) {
-    double s[4] = {0, 0, 0, 0};
-    const size_t n = img1.w * img1.h;
-    for (size_t i = 0; i < n; ++i) {
-      const double d1 = (1.0 + std::abs(img2.p[c][i] - mu2.p[c][i])) /
-                            (1.0 + std::abs(img1.p[c][i] - mu1.p[c][i])) -
-                        1.0;
+      ss_[0] += d;
+      ss_[1] += Quartic(d);
+      const double d1 = (1.0 + std::abs(i2[x] - mu2)) / (1.0 + std::abs(i1[x] - mu1)) - 1.0;
       const double artifact = std::max(d1, 0.0);
-      s[0] += artifact;
-      s[1] += Quartic(artifact);
+      ed_[0] += artifact;
+      ed_[1] += Quartic(artifact);
       const double detail_lost = std::max(-d1, 0.0);
-      s[2] += detail_lost;
-      s[3] += Quartic(detail_lost);
+      ed_[2] += detail_lost;
+      ed_[3] += Quartic(detail_lost);
     }
-    plane_averages[c * 4] = one_per_pixels * s[0];
-    plane_averages[c * 4 + 1] = std::sqrt(std::sqrt(one_per_pixels * s[1]));
-    plane_averages[c * 4 + 2] = one_per_pixels * s[2];
-    plane_averages[c * 4 + 3] = std::sqrt(std::sqrt(one_per_pixels * s[3]));
-  });
-}
+  }
+
+  size_t w_, h_;
+  StreamBlur b11_, b22_, b12_, bm1_, bm2_;
+  size_t ring_ = 0, in_ = 0, out_row_ = 0;
+  std::vector<float> x1_, x2_, tmp_, out_[5];
+  double ss_[2] = {0, 0}, ed_[4] = {0, 0, 0, 0};
+};
 
 constexpr double kWeight[108] = {
     0.0, 0.0007376606707406586, 0.0, 0.0,
@@ -355,68 +427,86 @@ double FinalScore(const std::vector<ScaleScores>& scales) {
   return ssim;
 }
 
-}  // namespace
-
-struct Ssim2Reference::Impl {
-  struct Level {
-    Plane3 xyb, mu, sigma_sq;
-  };
-  std::vector<Level> levels;
-  uint32_t width = 0, height = 0;
-};
-
-Ssim2Reference::Ssim2Reference(const Image& ref) : impl_(new Impl) {
-  impl_->width = ref.width;
-  impl_->height = ref.height;
-  Plane3 lin, next, sq;
-  std::vector<float> tmp, st;
-  ToLinear(ref, &lin);
-  for (int scale = 0; scale < kNumScales; ++scale) {
-    if (scale) {
-      Downsample2(lin, &next);
-      std::swap(lin, next);
+// Scores one channel over all scales (thread body).
+void ScoreChannel(int c, const Image& ref, const Image& dist, const Pyramid& pr, const Pyramid& pd,
+                  std::vector<ScaleScores>* scores) {
+  const size_t nscales = std::min<size_t>(scores->size(), 1 + pr.levels.size());
+  std::vector<float> ra[3], rb[3], xa, xb;
+  for (size_t s = 0; s < nscales; ++s) {
+    const size_t w = s == 0 ? ref.width : pr.levels[s - 1].w;
+    const size_t h = s == 0 ? ref.height : pr.levels[s - 1].h;
+    for (int k = 0; k < 3; ++k) {
+      ra[k].resize(w);
+      rb[k].resize(w);
     }
-    if (lin.w < 8 || lin.h < 8) break;
-    Impl::Level L;
-    LinearToPositiveXYB(lin, &L.xyb);
-    Multiply(L.xyb, L.xyb, &sq);
-    Blur3(sq, &L.sigma_sq, tmp, st);
-    Blur3(L.xyb, &L.mu, tmp, st);
-    impl_->levels.push_back(std::move(L));
+    xa.resize(w);
+    xb.resize(w);
+    ChannelScale acc(w, h);
+    for (size_t y = 0; y < h; ++y) {
+      const float *r1, *g1, *b1, *r2, *g2, *b2;
+      if (s == 0) {
+        ImageLinearRow(ref, y, ra[0].data(), ra[1].data(), ra[2].data());
+        ImageLinearRow(dist, y, rb[0].data(), rb[1].data(), rb[2].data());
+        r1 = ra[0].data(); g1 = ra[1].data(); b1 = ra[2].data();
+        r2 = rb[0].data(); g2 = rb[1].data(); b2 = rb[2].data();
+      } else {
+        const Plane3& A = pr.levels[s - 1];
+        const Plane3& B = pd.levels[s - 1];
+        r1 = A.row(0, y); g1 = A.row(1, y); b1 = A.row(2, y);
+        r2 = B.row(0, y); g2 = B.row(1, y); b2 = B.row(2, y);
+      }
+      XybRow(r1, g1, b1, w, c, xa.data());
+      XybRow(r2, g2, b2, w, c, xb.data());
+      acc.Push(xa.data(), xb.data());
+    }
+    acc.Finish(&(*scores)[s].avg_ssim[c * 2], &(*scores)[s].avg_edgediff[c * 4]);
   }
 }
 
-Ssim2Reference::~Ssim2Reference() = default;
-
-double Ssim2Reference::Score(const Image& dist) const {
-  if (dist.width != impl_->width || dist.height != impl_->height) return -1000.0;
-  std::vector<ScaleScores> scores;
-  Plane3 lin, next, xyb, sq, s22, s12, mu2;
-  std::vector<float> tmp, st;
-  ToLinear(dist, &lin);
-  for (size_t scale = 0; scale < impl_->levels.size(); ++scale) {
-    if (scale) {
-      Downsample2(lin, &next);
-      std::swap(lin, next);
-    }
-    const Impl::Level& L = impl_->levels[scale];
-    LinearToPositiveXYB(lin, &xyb);
-    Multiply(xyb, xyb, &sq);
-    Blur3(sq, &s22, tmp, st);
-    Multiply(L.xyb, xyb, &sq);
-    Blur3(sq, &s12, tmp, st);
-    Blur3(xyb, &mu2, tmp, st);
-    ScaleScores s;
-    SsimMap(L.mu, mu2, L.sigma_sq, s22, s12, s.avg_ssim);
-    EdgeDiffMap(L.xyb, L.mu, xyb, mu2, s.avg_edgediff);
-    scores.push_back(s);
+double Compute(const Image& ref, const Image& dist) {
+  if (ref.width < 8 || ref.height < 8) return 100.0;
+  Pyramid pr, pd;
+  const bool par = ref.pixel_count() >= kParallelMinPixels;
+  if (par) {
+    std::thread t([&] { pd = BuildPyramid(dist); });
+    pr = BuildPyramid(ref);
+    t.join();
+  } else {
+    pr = BuildPyramid(ref);
+    pd = BuildPyramid(dist);
+  }
+  std::vector<ScaleScores> scores(std::min<size_t>(kNumScales, 1 + pr.levels.size()));
+  if (par) {
+    std::thread t1([&] { ScoreChannel(1, ref, dist, pr, pd, &scores); });
+    std::thread t2([&] { ScoreChannel(2, ref, dist, pr, pd, &scores); });
+    ScoreChannel(0, ref, dist, pr, pd, &scores);
+    t1.join();
+    t2.join();
+  } else {
+    for (int c = 0; c < 3; ++c) ScoreChannel(c, ref, dist, pr, pd, &scores);
   }
   return FinalScore(scores);
 }
 
+}  // namespace
+
+struct Ssim2Reference::Impl {
+  const Image* ref = nullptr;
+};
+
+Ssim2Reference::Ssim2Reference(const Image& ref) : impl_(new Impl) { impl_->ref = &ref; }
+
+Ssim2Reference::~Ssim2Reference() = default;
+
+double Ssim2Reference::Score(const Image& dist) const {
+  const Image& ref = *impl_->ref;
+  if (dist.width != ref.width || dist.height != ref.height) return -1000.0;
+  return Compute(ref, dist);
+}
+
 double Ssimulacra2(const Image& ref, const Image& dist) {
-  Ssim2Reference r(ref);
-  return r.Score(dist);
+  if (dist.width != ref.width || dist.height != ref.height) return -1000.0;
+  return Compute(ref, dist);
 }
 
 }  // namespace dl

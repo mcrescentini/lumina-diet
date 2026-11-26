@@ -13,8 +13,8 @@
 
 namespace dl {
 
-// Precomputes the reference-side data so that many distorted candidates can be
-// scored cheaply against the same original.
+// Scores distorted candidates against a reference image. The reference is held by
+// pointer and must outlive this object.
 class Ssim2Reference {
  public:
   // `ref` may be 8/16-bit, gray or RGB; sRGB transfer is assumed.
