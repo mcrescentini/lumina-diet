@@ -40,6 +40,7 @@ if(DL_BUILD_TESTS)
     tests/version_test.cc
     tests/exif_test.cc
     tests/pipeline_test.cc
+    tests/robustness_test.cc
   )
   target_include_directories(dlumina_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
   target_compile_definitions(dlumina_tests PRIVATE
@@ -65,3 +66,11 @@ else()
     DEPENDS dlumina jpegli-static)
 endif()
 add_custom_target(dlumina_all ALL DEPENDS ${DL_COMBINED})
+
+# libFuzzer target (clang on Linux; Apple clang does not ship libFuzzer).
+if(DL_FUZZ)
+  add_executable(fuzz_optimize fuzz/fuzz_optimize.cc)
+  target_compile_options(fuzz_optimize PRIVATE -fsanitize=fuzzer,address,undefined)
+  target_link_options(fuzz_optimize PRIVATE -fsanitize=fuzzer,address,undefined)
+  target_link_libraries(fuzz_optimize PRIVATE dlumina)
+endif()

@@ -50,6 +50,29 @@ jobs:
       - run: make lint
       - run: make go && ./build/bin/dlumina version
 
+  sanitizers:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Submodules
+        run: |
+          git submodule update --init third_party/jpegli
+          git -C third_party/jpegli submodule update --init --depth 1 third_party/libjpeg-turbo
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build libhwy-dev liblcms2-dev libgtest-dev libjpeg-turbo8-dev \
+            libheif-dev libheif-plugin-libde265
+      - name: ASan + UBSan build
+        run: |
+          cmake -S . -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DDL_ASAN=ON
+          cmake --build build-asan --target dlumina_tests
+      - name: Tests (robustness with 3000 corrupted inputs per format)
+        env:
+          DL_ROBUST_ITERS: '3000'
+          ASAN_OPTIONS: detect_leaks=1:abort_on_error=1
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
+        run: ./build-asan/core/dlumina_tests
+
   windows:
     runs-on: windows-2022
     defaults:

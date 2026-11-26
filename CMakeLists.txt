@@ -8,6 +8,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(DL_BUILD_TESTS "Build Diet Lumina core tests" ON)
 option(DL_ASAN "Build with AddressSanitizer + UBSan" OFF)
+option(DL_FUZZ "Build the libFuzzer target (clang only)" OFF)
 
 if(DL_ASAN AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
