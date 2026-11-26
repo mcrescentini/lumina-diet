@@ -21,3 +21,8 @@
 .vscode/
 .idea/
 *.swp
+app/build/bin/
+app/frontend/node_modules/
+app/frontend/dist/*
+!app/frontend/dist/.keep
+app/frontend/package.json.md5
