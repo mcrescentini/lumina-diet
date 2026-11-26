@@ -26,3 +26,6 @@ app/frontend/node_modules/
 app/frontend/dist/*
 !app/frontend/dist/.keep
 app/frontend/package.json.md5
+third_party/prefix/
+build-release/
+dist/

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Diet Lumina
+GenericName=Photo and video optimizer
+GenericName[it]=Ottimizzatore di foto e video
+Comment=Lighter photos and videos, same look
+Comment[it]=Foto e video più leggeri, stesso aspetto
+Exec=dietlumina %F
+Icon=dietlumina
+Terminal=false
+Categories=Graphics;Photography;Utility;
+MimeType=image/jpeg;image/heic;image/heif;video/mp4;video/quicktime;
+StartupWMClass=dietlumina
