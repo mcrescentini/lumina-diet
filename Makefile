@@ -1,11 +1,26 @@
 BUILD_DIR ?= build
-CMAKE_FLAGS ?= -G Ninja -DCMAKE_BUILD_TYPE=Release
+# Libraries come from packaging/deps/sources, built once into third_party/prefix by
+# packaging/deps/build-deps.sh (make deps): nothing from Homebrew or the distribution.
+OS := $(shell uname -s | tr '[:upper:]' '[:lower:]')
+ARCH := $(shell uname -m)
+PREFIX := $(CURDIR)/third_party/prefix/$(OS)-$(ARCH)
+export PKG_CONFIG_PATH := $(PREFIX)/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_CONFIG_PATH))
+ifeq ($(OS),darwin)
+export PKG_CONFIG_LIBDIR := $(PREFIX)/lib/pkgconfig
+endif
+export CGO_LDFLAGS := -Wl,-rpath,$(PREFIX)/lib $(CGO_LDFLAGS)
+CMAKE_FLAGS ?= -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$(PREFIX)
 
-.PHONY: all core go test test-core test-go lint clean
+.PHONY: all deps core go test test-core test-go lint clean mac linux
 
 all: core go
 
-$(BUILD_DIR)/build.ninja:
+deps: $(PREFIX)/lib/pkgconfig/libheif.pc
+
+$(PREFIX)/lib/pkgconfig/libheif.pc:
+	packaging/deps/build-deps.sh
+
+$(BUILD_DIR)/build.ninja: | deps
 	cmake -S . -B $(BUILD_DIR) $(CMAKE_FLAGS)
 
 core: $(BUILD_DIR)/build.ninja
@@ -27,5 +42,11 @@ lint:
 
 clean:
 	rm -rf $(BUILD_DIR)
+
+mac:    # Universal DMG in dist/
+	packaging/macos/package.sh
+
+linux:  # Linux packages in dist/, built in Docker (amd64 + arm64)
+	packaging/linux/build-docker.sh
 
 # Optional video tests need ffmpeg; the CLI binary goes to $(BUILD_DIR)/bin/dlumina.

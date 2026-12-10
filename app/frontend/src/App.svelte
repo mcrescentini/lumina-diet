@@ -59,33 +59,37 @@
 <style>
   .shell { height: 100%; display: flex; flex-direction: column; }
   header {
-    height: 48px;
+    height: 52px;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
-    gap: 18px;
-    padding: 0 14px;
+    gap: 16px;
+    padding: 0 20px;
     border-bottom: 1px solid var(--line);
-    background: var(--bg);
+    background: var(--surface);
   }
-  .mac header { padding-left: 84px; }
-  .brand { display: flex; align-items: center; gap: 8px; font-weight: 650; letter-spacing: -0.01em; }
-  nav { display: flex; gap: 2px; }
-  .tab { border: none; background: transparent; color: var(--muted); padding: 6px 12px; border-radius: 7px; }
-  .tab:hover { color: var(--text); background: var(--surface); }
-  .tab.active { color: var(--text); background: var(--surface-2); }
+  .mac header { padding-left: 100px; }
+  .brand { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; letter-spacing: 0.5px; color: var(--accent); }
+  nav { display: flex; gap: 8px; }
+  .tab { border: none; background: transparent; color: var(--muted); padding: 7px 16px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 500; letter-spacing: 0.3px; }
+  .tab:hover { color: var(--text); background: var(--hover); }
+  .tab.active { color: var(--accent); background: var(--accent-soft); }
   .info { padding: 6px 8px; }
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; }
   .toast {
     position: fixed;
-    left: 50%;
-    bottom: 22px;
-    transform: translateX(-50%);
+    right: 20px;
+    bottom: 20px;
+    min-width: 260px;
     background: var(--surface-2);
     border: 1px solid var(--line-strong);
     border-left: 3px solid var(--danger);
-    padding: 10px 16px;
-    border-radius: var(--radius-sm);
+    padding: 12px 16px;
+    font-size: 13px;
+    border-radius: var(--radius);
     box-shadow: var(--shadow);
-    max-width: 80%;
+    max-width: 60%;
+    animation: slideIn 0.2s ease;
   }
+  @keyframes slideIn { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
 </style>

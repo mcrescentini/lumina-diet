@@ -34,8 +34,11 @@ endif()
 add_executable(dlumina-bench tools/dlumina_bench.cc)
 target_link_libraries(dlumina-bench PRIVATE dlumina)
 
-if(DL_BUILD_TESTS)
-  find_package(GTest REQUIRED)
+find_package(GTest QUIET)
+if(DL_BUILD_TESTS AND NOT GTest_FOUND)
+  message(STATUS "googletest not found: core tests are not built")
+endif()
+if(DL_BUILD_TESTS AND GTest_FOUND)
   add_executable(dlumina_tests
     tests/version_test.cc
     tests/exif_test.cc

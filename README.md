@@ -23,33 +23,21 @@ Gratuita, tutto in locale. macOS · Windows · Linux.
 | `roadmaps/` | Roadmap, decisioni (ADR), benchmark |
 | `docs/` | Guida utente e guida per sviluppatori |
 
-## Compilare per sviluppo (macOS)
+## Compilare
+
+Il clone contiene tutto: jpegli e i sorgenti di tutte le librerie (in LFS) sono nel repository.
 
 ```sh
-brew install cmake ninja pkg-config highway little-cms2 googletest jpeg-turbo libheif ffmpeg node
-go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
-git submodule update --init third_party/jpegli
-git -C third_party/jpegli submodule update --init --depth 1 third_party/libjpeg-turbo
-make test                    # motore C++ + test Go
-make go                      # CLI e agente in build/bin/
-cd app && wails dev          # app con ricarica a caldo
+make mac      # Mac Apple silicon -> dist/DietLumina-<ver>-macos-universal.dmg
+make linux    # qualsiasi computer con Docker -> dist/ .tar.gz e .deb per amd64 e arm64
+make && make test && (cd app && wails dev)   # sviluppo
 ```
 
-Linux e Windows: vedi [`docs/DEVELOPING.md`](docs/DEVELOPING.md).
-
-## Pacchetti di rilascio
-
-```sh
-packaging/deps/build-ffmpeg.sh                         # opzionale: ffmpeg LGPL da includere
-FFMPEG_DIR=third_party/prefix/darwin-arm64/ffmpeg packaging/macos/package.sh
-```
-
-Gli script compilano le dipendenze dai sorgenti e rifiutano qualsiasi collegamento non
-previsto. Dettagli: [`docs/DEVELOPING.md`](docs/DEVELOPING.md), licenze:
+Strumenti necessari e dettagli: [`docs/BUILDING.md`](docs/BUILDING.md). Licenze:
 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ## Documentazione
 
 - [Guida utente](docs/USER_GUIDE.md) · [User guide (EN)](docs/USER_GUIDE.en.md)
-- [Sviluppo e rilascio](docs/DEVELOPING.md)
+- [Compilare da un clone](docs/BUILDING.md) · [Sviluppo e rilascio](docs/DEVELOPING.md)
 - [Roadmap](roadmaps/ROADMAP.md) · [Decisioni](roadmaps/DECISIONS.md) · [Benchmark](roadmaps/BENCHMARK.md)

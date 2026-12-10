@@ -72,15 +72,15 @@
 
 <style>
   .page { flex: 1; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
-  .hero { text-align: center; padding: 26px; background: radial-gradient(ellipse at 50% 120%, var(--accent-soft), transparent 70%), var(--surface); }
+  .hero { text-align: center; padding: 26px; background: var(--surface); }
   .num { font-size: 44px; font-weight: 750; color: var(--accent); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .val { font-size: 20px; font-weight: 650; margin: 2px 0; }
   .small { font-size: 12px; }
   h3 { margin-top: 8px; }
-  .list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-2); }
+  .list { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
   .item { display: flex; align-items: center; gap: 10px; padding: 7px 14px; font-size: 13px; }
-  .item + .item { border-top: 1px solid var(--line); }
+  .item + .item { border-top: 1px solid var(--hover); }
   .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .reason { max-width: 40%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }

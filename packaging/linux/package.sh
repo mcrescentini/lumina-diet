@@ -1,93 +1,100 @@
 #!/usr/bin/env bash
-# Linux release build (x86_64/aarch64). Build on the oldest supported distro
-# (Ubuntu 22.04) so the glibc requirement stays low.
-#   sudo apt install build-essential cmake ninja-build pkg-config curl golang nodejs npm \
-#        libgtk-3-dev libwebkit2gtk-4.1-dev zlib1g-dev file
-#   go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
+# Linux release build (x86_64/aarch64). Normally run through packaging/linux/build-docker.sh,
+# which provides the tools (Ubuntu 22.04, see Dockerfile). On a machine with the same tools:
 #   packaging/linux/package.sh
-# Produces an AppImage (WebKitGTK is taken from the system, as is usual for WebKit apps)
-# and a .deb. Environment: FFMPEG_DIR optional folder with LGPL ffmpeg/ffprobe.
+#
+# Produces in dist/:
+#   dietlumina-<ver>-linux-<arch>.tar.gz   portable folder: run ./install.sh or bin/dietlumina
+#   dietlumina_<ver>_<arch>.deb
+# Libraries (libheif, libde265) and ffmpeg/ffprobe are inside. Taken from the system, as
+# every Linux desktop app does: glibc, libstdc++, GTK 3 and WebKitGTK 4.1 (the window), libva
+# (hardware video encoding, installed with the GPU drivers).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 VERSION="$(sed -n 's/.*"productVersion": *"\([^"]*\)".*/\1/p' app/wails.json)"
 ARCH="$(uname -m)"
+case "$ARCH" in x86_64) DEBARCH=amd64 ;; aarch64) DEBARCH=arm64 ;; *) DEBARCH="$ARCH" ;; esac
 PREFIX="$ROOT/third_party/prefix/linux-$ARCH"
 B="$ROOT/build-release/linux-$ARCH"
 DIST="$ROOT/dist"
 export PATH="$PATH:$(go env GOPATH)/bin"
 
+echo "==> Dependencies"
 packaging/deps/build-deps.sh
+packaging/deps/build-ffmpeg.sh
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig:$(pkg-config --variable pc_path pkg-config)"
 
-cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDL_BUILD_TESTS=OFF -DCMAKE_PREFIX_PATH="$PREFIX"
+echo "==> Core"
+cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDL_BUILD_TESTS=OFF -DCMAKE_PREFIX_PATH="$PREFIX" >/dev/null
 cmake --build "$B" --target dlumina_all
 
+echo "==> Go binaries and app"
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$B/core -Wl,-rpath,\$ORIGIN/../lib/dietlumina -static-libstdc++"
+export CGO_LDFLAGS="-L$B/core -Wl,-rpath,\$ORIGIN/../lib/dietlumina -static-libstdc++ -static-libgcc"
 mkdir -p "$B/bin"
 go build -trimpath -ldflags "-s -w" -o "$B/bin/dlumina-agent" ./cmd/dlumina-agent
 go build -trimpath -ldflags "-s -w" -o "$B/bin/dlumina" ./cmd/dlumina
 (cd app && wails build -clean -skipbindings -trimpath -tags webkit2_41 -ldflags "-s -w")
 
-# --- AppDir layout (shared by AppImage and .deb) ---
-APPDIR="$B/AppDir"; rm -rf "$APPDIR"
-install -Dm755 app/build/bin/DietLumina "$APPDIR/usr/bin/dietlumina"
-install -Dm755 "$B/bin/dlumina" "$APPDIR/usr/bin/dlumina"
-install -Dm755 "$B/bin/dlumina-agent" "$APPDIR/usr/bin/dlumina-agent"
-mkdir -p "$APPDIR/usr/lib/dietlumina"
-cp -a "$PREFIX"/lib/libheif.so* "$PREFIX"/lib/libde265.so* "$APPDIR/usr/lib/dietlumina/"
-[[ -n "${FFMPEG_DIR:-}" ]] && install -m755 "$FFMPEG_DIR/ffmpeg" "$FFMPEG_DIR/ffprobe" "$APPDIR/usr/bin/"
+echo "==> Layout"
+PKG="$B/dietlumina"; rm -rf "$PKG"
+install -Dm755 app/build/bin/DietLumina "$PKG/bin/dietlumina"
+install -Dm755 "$B/bin/dlumina" "$PKG/bin/dlumina"
+install -Dm755 "$B/bin/dlumina-agent" "$PKG/bin/dlumina-agent"
+install -m755 "$PREFIX/ffmpeg/ffmpeg" "$PREFIX/ffmpeg/ffprobe" "$PKG/bin/"
+mkdir -p "$PKG/lib/dietlumina"
+cp -a "$PREFIX"/lib/libheif.so* "$PREFIX"/lib/libde265.so* "$PKG/lib/dietlumina/"
+for f in "$PKG"/bin/*; do patchelf --set-rpath '$ORIGIN/../lib/dietlumina' "$f"; done
 for s in 16 32 48 64 128 256 512; do
-  install -Dm644 "app/build/linux/icon_$s.png" "$APPDIR/usr/share/icons/hicolor/${s}x${s}/apps/dietlumina.png"
+  install -Dm644 "app/build/linux/icon_$s.png" "$PKG/share/icons/hicolor/${s}x${s}/apps/dietlumina.png"
 done
-install -Dm644 design/icon.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/dietlumina.svg"
-install -Dm644 packaging/linux/dietlumina.desktop "$APPDIR/usr/share/applications/dietlumina.desktop"
-install -Dm644 THIRD_PARTY_NOTICES.md "$APPDIR/usr/share/doc/dietlumina/THIRD_PARTY_NOTICES.md"
-packaging/collect-licenses.sh "$APPDIR/usr/share/doc/dietlumina/licenses"
+install -Dm644 design/icon.svg "$PKG/share/icons/hicolor/scalable/apps/dietlumina.svg"
+install -Dm644 packaging/linux/dietlumina.desktop "$PKG/share/applications/dietlumina.desktop"
+install -Dm644 THIRD_PARTY_NOTICES.md "$PKG/share/doc/dietlumina/THIRD_PARTY_NOTICES.md"
+packaging/collect-licenses.sh "$PKG/share/doc/dietlumina/licenses"
 
-# Dependency check: bundled libs resolve, nothing else outside the system.
-for f in "$APPDIR"/usr/bin/* "$APPDIR"/usr/lib/dietlumina/*.so.*; do
+echo "==> Checks"
+# Every library must be bundled or part of the base system / desktop stack.
+SYSTEM_RE='^(linux-vdso|ld-linux|libc|libm|libdl|libpthread|librt|libgcc_s|libstdc\+\+|libz|libva|libva-drm|libdrm|libgtk-3|libgdk-3|libwebkit2gtk-4\.1|libjavascriptcoregtk-4\.1|libsoup-3\.0|libglib-2\.0|libgobject-2\.0|libgio-2\.0|libgmodule-2\.0|libpango|libcairo|libatk|libharfbuzz|libgdk_pixbuf)'
+fail=0
+for f in "$PKG"/bin/* "$PKG"/lib/dietlumina/*.so.*; do
   [[ -L "$f" ]] && continue
-  if LD_LIBRARY_PATH="$APPDIR/usr/lib/dietlumina" ldd "$f" 2>/dev/null | grep -q "not found"; then
-    echo "unresolved libraries in $f"; ldd "$f" | grep "not found"; exit 1
-  fi
+  if ldd "$f" | grep -q "not found"; then echo "unresolved libraries in $f:"; ldd "$f" | grep "not found"; fail=1; fi
+  for n in $(readelf -d "$f" | sed -n 's/.*Shared library: \[\(.*\)\]/\1/p'); do
+    [[ -e "$PKG/lib/dietlumina/$n" ]] && continue
+    [[ "$n" =~ $SYSTEM_RE ]] || { echo "unexpected library $n (from $(basename "$f"))"; fail=1; }
+  done
 done
-"$APPDIR/usr/bin/dlumina" version
+[[ $fail == 0 ]] || { echo "dependency check failed"; exit 1; }
+glibc="$(objdump -T "$PKG"/bin/* "$PKG"/lib/dietlumina/*.so.* 2>/dev/null | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+echo "highest glibc symbol: $glibc"
+
+echo "==> Smoke test"
+"$PKG/bin/dlumina" version
 tmp="$(mktemp -d)"; cp core/tests/data/sample.heic "$tmp/"
-DLUMINA_CONFIG_DIR="$tmp/cfg" "$APPDIR/usr/bin/dlumina" convert --out "$tmp/out" "$tmp/sample.heic" >/dev/null
+DLUMINA_CONFIG_DIR="$tmp/cfg" "$PKG/bin/dlumina" convert --out "$tmp/out" "$tmp/sample.heic" >/dev/null
 [[ -f "$tmp/out/sample.jpg" ]] || { echo "smoke test failed"; exit 1; }
+"$PKG/bin/ffmpeg" -hide_banner -version | head -1
+rm -rf "$tmp"
 
 mkdir -p "$DIST"
-# --- AppImage ---
-ln -sf usr/share/applications/dietlumina.desktop "$APPDIR/dietlumina.desktop"
-ln -sf usr/share/icons/hicolor/256x256/apps/dietlumina.png "$APPDIR/dietlumina.png"
-cat > "$APPDIR/AppRun" <<'RUN'
-#!/bin/sh
-HERE="$(dirname "$(readlink -f "$0")")"
-export PATH="$HERE/usr/bin:$PATH"
-case "$1" in
-  cli) shift; exec "$HERE/usr/bin/dlumina" "$@" ;;
-  agent) shift; exec "$HERE/usr/bin/dlumina-agent" "$@" ;;
-esac
-exec "$HERE/usr/bin/dietlumina" "$@"
-RUN
-chmod +x "$APPDIR/AppRun"
-TOOL="$B/appimagetool-$ARCH.AppImage"
-[[ -x "$TOOL" ]] || { curl -fsSL -o "$TOOL" "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$ARCH.AppImage"; chmod +x "$TOOL"; }
-ARCH="$ARCH" "$TOOL" --appimage-extract-and-run "$APPDIR" "$DIST/DietLumina-$VERSION-linux-$ARCH.AppImage"
+echo "==> tar.gz"
+install -m755 packaging/linux/install.sh "$PKG/install.sh"
+install -m644 packaging/linux/LEGGIMI.txt "$PKG/LEGGIMI.txt"
+TGZ="$DIST/dietlumina-$VERSION-linux-$DEBARCH.tar.gz"
+tar -C "$B" --owner=0 --group=0 -czf "$TGZ" dietlumina
 
-# --- .deb ---
-DEBARCH="$(dpkg --print-architecture 2>/dev/null || echo amd64)"
-DEB="$B/deb"; rm -rf "$DEB"; mkdir -p "$DEB/DEBIAN"
-cp -a "$APPDIR/usr" "$DEB/"
+echo "==> .deb"
+DEB="$B/deb"; rm -rf "$DEB"; mkdir -p "$DEB/DEBIAN" "$DEB/usr"
+cp -a "$PKG"/bin "$PKG"/lib "$PKG"/share "$DEB/usr/"
+sed -i 's|^Exec=.*|Exec=/usr/bin/dietlumina %F|' "$DEB/usr/share/applications/dietlumina.desktop"
 cat > "$DEB/DEBIAN/control" <<CTRL
 Package: dietlumina
 Version: $VERSION
 Architecture: $DEBARCH
 Maintainer: Diet Lumina <noreply@dietlumina.invalid>
-Depends: libgtk-3-0, libwebkit2gtk-4.1-0
-Recommends: ffmpeg
+Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libva2, libva-drm2
 Section: graphics
 Priority: optional
 Description: Lighter photos and videos, same look
@@ -95,4 +102,4 @@ Description: Lighter photos and videos, same look
  perceptual metric to keep the visual quality.
 CTRL
 dpkg-deb --root-owner-group --build "$DEB" "$DIST/dietlumina_${VERSION}_${DEBARCH}.deb"
-sha256sum "$DIST"/*"$VERSION"* | tee "$DIST/SHA256SUMS-linux.txt"
+(cd "$DIST" && sha256sum "$(basename "$TGZ")" "dietlumina_${VERSION}_${DEBARCH}.deb" | tee "SHA256SUMS-linux-$DEBARCH.txt")

@@ -245,9 +245,9 @@
 
 <style>
   .view { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 18px 22px 22px; min-height: 0; }
-  .modes { display: flex; gap: 4px; align-self: center; background: var(--bg-2); padding: 3px; border-radius: 10px; border: 1px solid var(--line); }
-  .modes button { border: none; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: 7px; }
-  .modes button.sel { background: var(--surface-2); color: var(--text); box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+  .modes { display: flex; gap: 4px; align-self: center; background: var(--bg-2); padding: 3px; border-radius: var(--radius); border: 1px solid var(--line); }
+  .modes button { border: none; background: transparent; color: var(--muted); padding: 6px 16px; border-radius: var(--radius-sm); }
+  .modes button.sel { background: var(--accent-soft); color: var(--accent); }
 
   .drop {
     position: relative;
@@ -259,13 +259,13 @@
     justify-content: center;
     gap: 10px;
     border: 1.5px dashed var(--line-strong);
-    border-radius: 18px;
-    background: radial-gradient(ellipse at 50% 60%, var(--accent-soft), transparent 60%), var(--bg-2);
+    border-radius: var(--radius);
+    background: var(--surface);
     overflow: hidden;
     transition: border-color 0.2s, background 0.2s;
   }
-  .drop:hover { background: radial-gradient(ellipse at 50% 60%, var(--accent-soft), transparent 70%), var(--bg-2); }
-  .drop.hover { border-color: var(--accent); border-style: solid; }
+  .drop:hover { background: var(--card-hover); border-color: var(--muted); }
+  .drop.hover { border-color: var(--accent); border-style: solid; background: var(--accent-soft); }
   .halo { position: absolute; width: 360px; height: 360px; border-radius: 50%; background: radial-gradient(circle, var(--accent-soft), transparent 65%); opacity: 0; transition: opacity .3s; pointer-events: none; }
   .drop.hover .halo { opacity: 1; animation: pulse 1.6s ease-in-out infinite; }
   @keyframes pulse { 50% { transform: scale(1.12); } }
@@ -277,7 +277,7 @@
   .bar { display: flex; gap: 26px; padding: 14px 18px; align-items: flex-end; flex-wrap: wrap; }
   .field { display: flex; flex-direction: column; gap: 6px; }
   .field.grow { flex: 1; }
-  .lbl { font-size: 12px; color: var(--muted); }
+  .lbl { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; font-weight: 600; }
   .seg { display: flex; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); overflow: hidden; }
   .seg button { border: none; border-radius: 0; background: transparent; padding: 6px 14px; color: var(--muted); }
   .seg button + button { border-left: 1px solid var(--line-strong); }
@@ -290,12 +290,13 @@
   .num { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
   .small { font-size: 12px; }
   .err { color: var(--danger); }
-  .meter { height: 6px; background: var(--surface-2); border-radius: 6px; overflow: hidden; }
-  .fill { height: 100%; background: linear-gradient(90deg, var(--accent-2), var(--accent)); transition: width 0.25s ease-out; }
+  .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+  .fill { height: 100%; background: var(--accent); transition: width 0.25s ease-out; }
   .note { margin: 0; font-size: 13px; }
-  .list { flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--bg-2); padding: 4px 0; }
+  .list { flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 4px 0; }
   .item { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; }
-  .item + .item { border-top: 1px solid var(--line); }
+  .item + .item { border-top: 1px solid var(--hover); }
+  .item:hover { background: var(--hover); }
   .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .reason { max-width: 50%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .gain { color: var(--success); font-weight: 600; width: 48px; text-align: right; font-variant-numeric: tabular-nums; }

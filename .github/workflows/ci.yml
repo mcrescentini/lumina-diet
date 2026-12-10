@@ -13,6 +13,7 @@ jobs:
         working-directory: app/frontend
     steps:
       - uses: actions/checkout@v4
+        with: { lfs: true }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -29,10 +30,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Submodules (jpegli + its libjpeg-turbo headers)
-        run: |
-          git submodule update --init third_party/jpegli
-          git -C third_party/jpegli submodule update --init --depth 1 third_party/libjpeg-turbo
+        with: { lfs: true }
       - name: Deps (macOS)
         if: runner.os == 'macOS'
         run: brew install ninja highway little-cms2 googletest jpeg-turbo libheif ffmpeg
@@ -54,10 +52,7 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Submodules
-        run: |
-          git submodule update --init third_party/jpegli
-          git -C third_party/jpegli submodule update --init --depth 1 third_party/libjpeg-turbo
+        with: { lfs: true }
       - run: |
           sudo apt-get update
           sudo apt-get install -y ninja-build libhwy-dev liblcms2-dev libgtest-dev libjpeg-turbo8-dev \
@@ -80,6 +75,7 @@ jobs:
         shell: msys2 {0}
     steps:
       - uses: actions/checkout@v4
+        with: { lfs: true }
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
@@ -96,10 +92,6 @@ jobs:
             mingw-w64-ucrt-x86_64-libjpeg-turbo
             mingw-w64-ucrt-x86_64-libheif
             mingw-w64-ucrt-x86_64-go
-      - name: Submodules
-        run: |
-          git submodule update --init third_party/jpegli
-          git -C third_party/jpegli submodule update --init --depth 1 third_party/libjpeg-turbo
       - run: make test
       - run: make lint
       - run: make go && ./build/bin/dlumina.exe version

@@ -17,6 +17,8 @@ if [[ -n "$W" ]]; then
   cp_first highway-LICENSE.txt "$W/hwy/LICENSE"
   cp_first libde265-COPYING.txt "$W/de265/COPYING"
   cp_first libheif-COPYING.txt "$W/heif/COPYING"
+  cp_first ffmpeg-COPYING.LGPLv2.1.txt "$W/ffmpeg/COPYING.LGPLv2.1"
+  cp_first libvmaf-LICENSE.txt "$W/vmaf/LICENSE"
 fi
 GOMOD="$(go env GOMODCACHE)"
 for m in go.etcd.io/bbolt github.com/fsnotify/fsnotify gopkg.in/natefinch/lumberjack.v2 github.com/wailsapp/wails/v2 golang.org/x/sys; do

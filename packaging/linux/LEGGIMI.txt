@@ -1,0 +1,15 @@
+Diet Lumina per Linux
+=====================
+
+Installazione (per l'utente, senza root):   ./install.sh
+Disinstallazione:                            ./install.sh --remove
+Oppure senza installare:                     bin/dietlumina
+
+Dentro la cartella c'è tutto quello che serve all'app: motore, libheif/libde265, ffmpeg e
+ffprobe. Dal sistema prende solo quello che usa ogni app desktop Linux:
+  - GTK 3 e WebKitGTK 4.1 per la finestra (Ubuntu/Debian: libwebkit2gtk-4.1-0; Fedora: webkit2gtk4.1)
+  - libva per la codifica video con la scheda grafica (arriva con i driver)
+Requisito minimo: glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36 o successivi).
+
+Video: la codifica HEVC usa la scheda grafica (VA-API per Intel/AMD, NVENC per NVIDIA).
+Senza, le foto funzionano ma i video no.
