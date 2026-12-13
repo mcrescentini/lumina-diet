@@ -47,7 +47,7 @@ MINGW_BIN="$(dirname "$(command -v gcc)")"
 for i in 1 2 3; do
   for f in "$OUT"/*.exe "$OUT"/*.dll; do
     for dll in $(objdump -p "$f" | awk '/DLL Name:/ {print $3}'); do
-      case "$dll" in libstdc++-6.dll|libgcc_s_seh-1.dll|libwinpthread-1.dll|zlib1.dll)
+      case "$dll" in libstdc++-6.dll|libgcc_s_seh-1.dll|libwinpthread-1.dll|zlib1.dll|libz-1.dll)
         [[ -f "$OUT/$dll" ]] || cp "$MINGW_BIN/$dll" "$OUT/" ;;
       esac
     done

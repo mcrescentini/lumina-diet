@@ -31,7 +31,7 @@ are not licensed under the GPL (GPL-3.0 section 7(e)).
 | lumberjack | 2.2.1 | MIT | https://github.com/natefinch/lumberjack |
 | Svelte (compiled into the UI) | 5 | MIT | https://svelte.dev |
 | MinGW-w64 GCC runtime: libstdc++, libgcc, winpthreads (Windows only) | GCC 16 | GPL-3.0 with GCC Runtime Library Exception; winpthreads MIT/BSD | https://www.mingw-w64.org |
-| zlib (Windows only, `zlib1.dll`) | 1.3 | zlib | https://zlib.net |
+| zlib (Windows only, `libz-1.dll`) | 1.3 | zlib | https://zlib.net |
 
 The SSIMULACRA 2 metric in `core/src/ssim2.cc` is a port of the reference implementation
 from the JPEG XL project. Copyright (c) the JPEG XL Project Authors. All rights reserved.
