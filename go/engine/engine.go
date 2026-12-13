@@ -9,7 +9,9 @@ package engine
 #cgo pkg-config: lcms2 libheif libjpeg libhwy
 #cgo darwin LDFLAGS: -lc++
 #cgo linux LDFLAGS: -lstdc++ -lm -lpthread
-#cgo windows LDFLAGS: -lstdc++ -lpthread
+// On Windows the static Highway (from pkg-config, appended after these flags) needs
+// libstdc++ after it: name it here first, since MinGW ld resolves archives in order.
+#cgo windows LDFLAGS: -lhwy -lstdc++ -lpthread
 #include <stdlib.h>
 #include "dlumina/dlumina.h"
 */

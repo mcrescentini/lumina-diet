@@ -26,7 +26,7 @@ cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDL_BUILD_TESTS=OFF -DCM
 cmake --build "$B" --target dlumina_all
 
 export CGO_ENABLED=1
-export CGO_LDFLAGS="-L$B/core -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
+export CGO_LDFLAGS="-L$(cygpath -m "$B")/core -static-libgcc -static-libstdc++ -Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
 mkdir -p "$B/bin"
 go build -trimpath -ldflags "-s -w" -o "$B/bin/dlumina-agent.exe" ./cmd/dlumina-agent
 go build -trimpath -ldflags "-s -w" -o "$B/bin/dlumina.exe" ./cmd/dlumina
@@ -39,6 +39,19 @@ cp "$PREFIX/bin/libheif.dll" "$PREFIX/bin/libde265.dll" "$OUT/" 2>/dev/null || c
 cp THIRD_PARTY_NOTICES.md "$OUT/"
 cp LICENSE "$OUT/LICENSE.txt"
 packaging/collect-licenses.sh "$OUT/licenses"
+
+# The MinGW runtime the shared libraries were built against (GCC runtime library
+# exception, zlib licence): copied next to them. Only these, never other MSYS2 DLLs.
+MINGW_BIN="$(dirname "$(command -v gcc)")"
+for i in 1 2 3; do
+  for f in "$OUT"/*.exe "$OUT"/*.dll; do
+    for dll in $(objdump -p "$f" | awk '/DLL Name:/ {print $3}'); do
+      case "$dll" in libstdc++-6.dll|libgcc_s_seh-1.dll|libwinpthread-1.dll|zlib1.dll)
+        [[ -f "$OUT/$dll" ]] || cp "$MINGW_BIN/$dll" "$OUT/" ;;
+      esac
+    done
+  done
+done
 
 # Dependency check: only Windows system DLLs and our bundled DLLs.
 fail=0
