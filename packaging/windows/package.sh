@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Windows release build. Run inside an MSYS2 UCRT64 shell:
-#   pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,pkgconf,go,nodejs,nsis,zlib} curl make
+#   pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,nasm,pkgconf,go,nsis,zlib} curl make diffutils zip
+#   Node.js: the official Windows installer (the MSYS2 nodejs breaks the UI bundler)
 #   go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 #   packaging/windows/package.sh
 #

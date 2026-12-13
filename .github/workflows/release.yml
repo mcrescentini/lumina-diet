@@ -90,15 +90,20 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { lfs: true }
+      # The official Node.js: with the MSYS2 one npm and the bundler (rolldown) disagree on
+      # the platform (win32-x64-gnu) and the UI build finds no native binding.
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
       - uses: msys2/setup-msys2@v2
         with:
           msystem: UCRT64
           update: true
+          path-type: inherit
           install: >-
             make git curl zip diffutils
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-go
-            mingw-w64-ucrt-x86_64-nodejs mingw-w64-ucrt-x86_64-nsis mingw-w64-ucrt-x86_64-zlib
+            mingw-w64-ucrt-x86_64-nsis mingw-w64-ucrt-x86_64-zlib
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
       - run: packaging/windows/package.sh
       - uses: actions/upload-artifact@v4
