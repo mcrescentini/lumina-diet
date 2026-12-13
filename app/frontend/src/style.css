@@ -1,24 +1,27 @@
-/* Diet Lumina design tokens — graphite + amber. */
+/* Diet Lumina design tokens, taken from the app icon: deep navy, cyan→blue (the "D"),
+   orange (the compression arrow). Same hues in both themes; the light theme uses darker
+   shades of them so text stays readable (WCAG AA on surfaces). */
 :root {
-  /* Neutral charcoal + muted gold. */
-  --bg: #141414;
-  --bg-2: #1a1a1a;
-  --surface: #1e1e1e;
-  --surface-2: #252525;
-  --card-hover: #2c2c2c;
-  --line: #333333;
-  --line-strong: #3e3e3e;
-  --text: #e8e8e8;
-  --muted: #888888;
-  --faint: #555555;
-  --accent: #c8922a;
-  --accent-2: #e0a832;
-  --accent-ink: #1a0e00;
-  --accent-soft: rgba(200, 146, 42, 0.12);
+  --bg: #0e151b;
+  --bg-2: #111a21;
+  --surface: #151f27;
+  --surface-2: #1a2630;
+  --card-hover: #202d38;
+  --line: #24323d;
+  --line-strong: #2f404c;
+  --text: #e6eef3;
+  --muted: #8b9ba7;
+  --faint: #56656f;
+  --accent: #22c5f2;
+  --accent-2: #5ad8fa;
+  --accent-ink: #04131b;
+  --accent-soft: rgba(34, 197, 242, 0.12);
+  --gradient: linear-gradient(90deg, #08e4fe, #13b5f3);
+  --warm: #f5961a;
   --hover: rgba(255, 255, 255, 0.05);
-  --success: #5a9e6a;
-  --warning: #c8922a;
-  --danger: #c85a5a;
+  --success: #3fca8a;
+  --warning: #f5961a;
+  --danger: #e8636b;
   --radius: 10px;
   --radius-sm: 6px;
   --shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
@@ -28,25 +31,27 @@
 }
 
 :root[data-theme="light"] {
-  --bg: #f4f3f1;
-  --bg-2: #ecebe8;
-  --surface: #fafaf9;
+  --bg: #f1f4f7;
+  --bg-2: #e7ecf0;
+  --surface: #fafbfc;
   --surface-2: #ffffff;
-  --card-hover: #f2f1ee;
-  --line: #dddbd6;
-  --line-strong: #cbc8c2;
-  --text: #1c1c1c;
-  --muted: #6e6e6e;
-  --faint: #a3a3a3;
-  --accent: #a87516;
-  --accent-2: #c8922a;
+  --card-hover: #eef2f5;
+  --line: #d9e1e7;
+  --line-strong: #c5d0d8;
+  --text: #111a21;
+  --muted: #5a6a76;
+  --faint: #9aa7b1;
+  --accent: #0a6fa3;
+  --accent-2: #0a7fb8;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(200, 146, 42, 0.14);
-  --hover: rgba(0, 0, 0, 0.04);
-  --success: #3d8a50;
-  --warning: #a87516;
-  --danger: #b84646;
-  --shadow: 0 10px 30px rgba(0, 0, 0, 0.10);
+  --accent-soft: rgba(10, 127, 184, 0.10);
+  --gradient: linear-gradient(90deg, #0a9fd4, #0a6fa3);
+  --warm: #a85a00;
+  --hover: rgba(17, 26, 33, 0.04);
+  --success: #1a7f4e;
+  --warning: #a85a00;
+  --danger: #c23b45;
+  --shadow: 0 10px 30px rgba(17, 26, 33, 0.10);
   color-scheme: light;
 }
 

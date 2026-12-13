@@ -15,14 +15,14 @@
 
   onMount(() => {
     loadSettings()
-    return EventsOn('nav', (p: Page) => (ui.page = p))
+    return EventsOn('nav', (p: Page | 'about') => (p === 'about' ? (ui.about = true) : (ui.page = p)))
   })
 </script>
 
 <div class="shell" class:mac={isMac}>
   <header style="--wails-draggable:drag">
     <div class="brand">
-      <Logo size={16} />
+      <Logo size={22} />
       <span>Diet Lumina</span>
     </div>
     <nav style="--wails-draggable:no-drag" aria-label="Main">
@@ -35,7 +35,7 @@
       {/key}
     </nav>
     <div class="spacer"></div>
-    <button class="ghost info" style="--wails-draggable:no-drag" onclick={() => (ui.page = 'about')} aria-label={t('nav.about')} title={t('nav.about')}>
+    <button class="ghost info" style="--wails-draggable:no-drag" onclick={() => (ui.about = true)} aria-label={t('nav.about')} title={t('nav.about')}>
       <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="8" cy="8" r="6.5" /><path d="M8 7.2V11.5M8 4.6v.1" stroke-linecap="round" /></svg>
     </button>
   </header>
@@ -46,10 +46,13 @@
       {:else if ui.page === 'settings'}<Settings />
       {:else if ui.page === 'automations'}<Automations />
       {:else if ui.page === 'stats'}<Stats />
-      {:else if ui.page === 'about'}<About />
       {/if}
     {/if}
   </main>
+
+  {#if ui.about}
+    <About onclose={() => (ui.about = false)} />
+  {/if}
 
   {#if ui.error}
     <div class="toast" role="alert">{ui.error}</div>

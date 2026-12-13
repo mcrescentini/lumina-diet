@@ -14,11 +14,13 @@ import (
 	"sync"
 	"time"
 
+	"github.com/wailsapp/wails/v2/pkg/menu"
 	wr "github.com/wailsapp/wails/v2/pkg/runtime"
 
 	"dietlumina/go/autostart"
 	"dietlumina/go/config"
 	"dietlumina/go/engine"
+	"dietlumina/go/i18n"
 	"dietlumina/go/ipc"
 	"dietlumina/go/notify"
 	"dietlumina/go/pipeline"
@@ -37,8 +39,34 @@ type Service struct {
 	pending  []string // files opened before the UI was ready
 	uiReady  bool
 	video    pipeline.VideoProcessor
-	videoErr string
+	videoErr error
 	videoOne sync.Once
+
+	lang string                       // resolved UI language for Go-side strings ("it", "en")
+	menu func(lang string) *menu.Menu // rebuilds the native menu after a language change
+}
+
+// language is the current language for Go-side strings.
+func (s *Service) language() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.lang
+}
+
+// tr translates a Go-side string into the current language.
+func (s *Service) tr(key string, args ...any) string { return i18n.T(s.language(), key, args...) }
+
+// errText is a localized message for the errors the user can act on.
+func (s *Service) errText(err error) string {
+	switch {
+	case err == nil:
+		return ""
+	case errors.Is(err, video.ErrNoFFmpeg):
+		return s.tr("err.noFFmpeg")
+	case errors.Is(err, video.ErrNoEncoder):
+		return s.tr("err.noEncoder")
+	}
+	return err.Error()
 }
 
 func NewService() *Service { return &Service{} }
@@ -110,6 +138,15 @@ func (s *Service) SaveSettings(cfg config.Settings) error {
 	if err := config.Save(cfg); err != nil {
 		return err
 	}
+	lang := i18n.Resolve(cfg.Language)
+	s.mu.Lock()
+	changed := lang != s.lang
+	s.lang = lang
+	s.mu.Unlock()
+	if changed && s.menu != nil && s.ctx != nil {
+		wr.MenuSetApplicationMenu(s.ctx, s.menu(lang))
+		wr.MenuUpdateApplicationMenu(s.ctx)
+	}
 	if c, err := ipc.Dial(config.Path("agent.json")); err == nil {
 		_ = c.Reload()
 	}
@@ -141,7 +178,7 @@ func (s *Service) ValidateAutomation(a config.Automation) string {
 func (s *Service) PickFiles() ([]string, error) {
 	return wr.OpenMultipleFilesDialog(s.ctx, wr.OpenDialogOptions{
 		Title: "Diet Lumina",
-		Filters: []wr.FileFilter{{DisplayName: "Images and videos",
+		Filters: []wr.FileFilter{{DisplayName: s.tr("filter.media"),
 			Pattern: "*.jpg;*.jpeg;*.jpe;*.heic;*.heif;*.hif;*.mp4;*.mov;*.m4v"}},
 	})
 }
@@ -185,12 +222,12 @@ func (s *Service) videoProcessor() (pipeline.VideoProcessor, string) {
 	s.videoOne.Do(func() {
 		vp, err := video.New("")
 		if err != nil {
-			s.videoErr = err.Error()
+			s.videoErr = err
 			return
 		}
 		s.video = vp
 	})
-	return s.video, s.videoErr
+	return s.video, s.errText(s.videoErr)
 }
 
 // Start begins a batch; progress arrives as events. Returns the number of files.
@@ -198,7 +235,7 @@ func (s *Service) Start(req BatchRequest) (int, error) {
 	s.mu.Lock()
 	if s.running {
 		s.mu.Unlock()
-		return 0, errors.New("a batch is already running")
+		return 0, errors.New(s.tr("err.busy"))
 	}
 	s.running = true
 	ctx, cancel := context.WithCancel(s.ctx)
@@ -219,7 +256,7 @@ func (s *Service) Start(req BatchRequest) (int, error) {
 	}
 	if out.Mode == config.OutputFolder && out.Folder == "" {
 		finish()
-		return 0, errors.New("choose an output folder")
+		return 0, errors.New(s.tr("err.folder"))
 	}
 	p := pipeline.Plan{
 		Inputs: req.Paths, Recursive: cfg.Recursive, Options: cfg.Options, Output: out, Workers: cfg.Workers,
@@ -253,7 +290,7 @@ func (s *Service) Start(req BatchRequest) (int, error) {
 		sum := pipeline.Run(ctx, p, items, s.st, em.emit)
 		em.close()
 		if cfg.Notifications && sum.OK+sum.Failed > 0 && sum.Elapsed > 5*time.Second {
-			notify.Send("Diet Lumina", pipeline.SummaryLine(sum))
+			notify.Send("Diet Lumina", pipeline.LocalSummary(sum, s.language()))
 		}
 	}()
 	return len(items), nil
@@ -480,7 +517,7 @@ func (s *Service) SetAgent(enabled bool) AgentView {
 	}
 	p := agentPath()
 	if _, err := os.Stat(p); err != nil {
-		return AgentView{Error: "agent executable not found: " + p}
+		return AgentView{Error: s.tr("err.noAgent", p)}
 	}
 	if err := autostart.Enable(p); err != nil {
 		return AgentView{Error: err.Error()}
@@ -501,7 +538,7 @@ func (s *Service) SetAgent(enabled bool) AgentView {
 	}
 	v := s.AgentStatus()
 	if !v.Running {
-		v.Error = "the agent did not start; see logs/agent.log"
+		v.Error = s.tr("err.agentStart")
 	}
 	return v
 }

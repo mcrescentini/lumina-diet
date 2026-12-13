@@ -10,6 +10,7 @@ import (
 
 	"dietlumina/go/config"
 	"dietlumina/go/engine"
+	"dietlumina/go/i18n"
 	"dietlumina/go/ipc"
 	"dietlumina/go/pipeline"
 	"dietlumina/go/store"
@@ -30,6 +31,7 @@ type Agent struct {
 	paused   atomic.Bool
 	video    pipeline.VideoProcessor
 	videoErr string
+	lang     string // language of notifications, from the settings
 }
 
 type running struct {
@@ -62,6 +64,7 @@ func (a *Agent) Reload() error {
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
+	a.lang = i18n.Resolve(s.Language)
 	for id, r := range a.runners {
 		r.cancel()
 		delete(a.runners, id)
@@ -123,9 +126,10 @@ func (a *Agent) onEvent(auto config.Automation, e pipeline.Event) {
 	case pipeline.EventFinished:
 		r.status.Busy = false
 	}
+	lang := a.lang
 	a.mu.Unlock()
 	if e.Kind == pipeline.EventFinished && a.Notify != nil && e.Summary != nil && e.Summary.OK > 0 {
-		a.Notify("Diet Lumina — "+auto.Name, pipeline.SummaryLine(*e.Summary))
+		a.Notify("Diet Lumina — "+auto.Name, pipeline.LocalSummary(*e.Summary, lang))
 	}
 }
 

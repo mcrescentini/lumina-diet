@@ -27,7 +27,7 @@ Section "Install"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "DisplayName" "Diet Lumina"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "DisplayVersion" "${VERSION}"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "Publisher" "Diet Lumina"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "Publisher" "Rootlabs"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "DisplayIcon" "$INSTDIR\DietLumina.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\DietLumina" "NoModify" 1

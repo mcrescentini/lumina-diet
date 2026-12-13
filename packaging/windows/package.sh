@@ -37,6 +37,7 @@ cp "$B/bin/dlumina-agent.exe" "$B/bin/dlumina.exe" "$OUT/"
 cp "$PREFIX/bin/libheif.dll" "$PREFIX/bin/libde265.dll" "$OUT/" 2>/dev/null || cp "$PREFIX"/bin/libheif*.dll "$PREFIX"/bin/libde265*.dll "$OUT/"
 [[ -n "${FFMPEG_DIR:-}" ]] && cp "$FFMPEG_DIR/ffmpeg.exe" "$FFMPEG_DIR/ffprobe.exe" "$OUT/"
 cp THIRD_PARTY_NOTICES.md "$OUT/"
+cp LICENSE "$OUT/LICENSE.txt"
 packaging/collect-licenses.sh "$OUT/licenses"
 
 # Dependency check: only Windows system DLLs and our bundled DLLs.

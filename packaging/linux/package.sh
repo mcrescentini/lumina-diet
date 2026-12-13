@@ -49,9 +49,9 @@ for f in "$PKG"/bin/*; do patchelf --set-rpath '$ORIGIN/../lib/dietlumina' "$f";
 for s in 16 32 48 64 128 256 512; do
   install -Dm644 "app/build/linux/icon_$s.png" "$PKG/share/icons/hicolor/${s}x${s}/apps/dietlumina.png"
 done
-install -Dm644 design/icon.svg "$PKG/share/icons/hicolor/scalable/apps/dietlumina.svg"
 install -Dm644 packaging/linux/dietlumina.desktop "$PKG/share/applications/dietlumina.desktop"
 install -Dm644 THIRD_PARTY_NOTICES.md "$PKG/share/doc/dietlumina/THIRD_PARTY_NOTICES.md"
+install -Dm644 LICENSE "$PKG/share/doc/dietlumina/LICENSE"
 packaging/collect-licenses.sh "$PKG/share/doc/dietlumina/licenses"
 
 echo "==> Checks"
@@ -82,6 +82,7 @@ mkdir -p "$DIST"
 echo "==> tar.gz"
 install -m755 packaging/linux/install.sh "$PKG/install.sh"
 install -m644 packaging/linux/LEGGIMI.txt "$PKG/LEGGIMI.txt"
+install -m644 packaging/linux/README.txt "$PKG/README.txt"
 TGZ="$DIST/dietlumina-$VERSION-linux-$DEBARCH.tar.gz"
 tar -C "$B" --owner=0 --group=0 -czf "$TGZ" dietlumina
 
@@ -93,7 +94,8 @@ cat > "$DEB/DEBIAN/control" <<CTRL
 Package: dietlumina
 Version: $VERSION
 Architecture: $DEBARCH
-Maintainer: Diet Lumina <noreply@dietlumina.invalid>
+Maintainer: Rootlabs <noreply@dietlumina.invalid>
+Homepage: https://github.com/mcrescentini/lumina-diet
 Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libva2, libva-drm2
 Section: graphics
 Priority: optional

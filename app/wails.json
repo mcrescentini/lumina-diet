@@ -6,12 +6,12 @@
   "frontend:build": "npm run build",
   "frontend:dev:watcher": "npm run dev",
   "frontend:dev:serverUrl": "auto",
-  "author": { "name": "Diet Lumina" },
+  "author": { "name": "Rootlabs" },
   "info": {
-    "companyName": "Diet Lumina",
+    "companyName": "Rootlabs",
     "productName": "Diet Lumina",
     "productVersion": "0.9.0",
-    "copyright": "© 2026 Diet Lumina",
+    "copyright": "© 2026 Rootlabs · GPL-3.0-or-later",
     "comments": "Lighter photos and videos, same look."
   }
 }

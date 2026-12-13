@@ -1,23 +1,23 @@
 #!/usr/bin/env bash
-# Confronta Diet Lumina con uno strumento di riferimento sugli stessi originali.
+# Compares Diet Lumina with the output of any other JPEG optimizer on the same originals.
 #
-#   bench/compare.sh <originali> <output_riferimento> [livello 0|1|2]
+#   bench/compare.sh <originals> <other_output> [level 0|1|2]
 #
-# 1. Metti gli originali (JPEG) in una cartella.
-# 2. Passali nello strumento di riferimento (qualità massima, export in cartella,
-#    nessun resize) e salva i risultati in un'altra cartella con gli stessi nomi.
-# 3. Lancia questo script: ottimizza gli originali con Diet Lumina e stampa, per
-#    ogni file, dimensioni e punteggio SSIMULACRA2 (vs originale) di entrambi.
+# 1. Put the original JPEGs in a folder.
+# 2. Optimize them with the other tool (no resizing) and save the results in another
+#    folder with the same file names.
+# 3. Run this script: it optimizes the originals with Diet Lumina and prints, for each
+#    file, size and SSIMULACRA 2 score (vs the original) of both outputs.
 set -euo pipefail
-ORIG=${1:?cartella originali}
-REF=${2:?cartella output riferimento}
+ORIG=${1:?originals folder}
+REF=${2:?other tool output folder}
 LEVEL=${3:-1}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 BENCH="$ROOT/build/core/dlumina-bench"
 OUT=$(mktemp -d)
 "$BENCH" optimize --level "$LEVEL" --out "$OUT" "$ORIG" > /dev/null
 
-printf "%-32s %12s %12s %8s %12s %8s\n" file orig_bytes ref_bytes ref_s2 dl_bytes dl_s2
+printf "%-32s %12s %12s %8s %12s %8s\n" file orig_bytes other_bytes other_s2 dl_bytes dl_s2
 tot_o=0; tot_r=0; tot_d=0
 for f in "$ORIG"/*.jpg "$ORIG"/*.jpeg "$ORIG"/*.JPG; do
   [ -e "$f" ] || continue
@@ -32,5 +32,5 @@ for f in "$ORIG"/*.jpg "$ORIG"/*.jpeg "$ORIG"/*.JPG; do
 done
 echo
 awk -v o=$tot_o -v r=$tot_r -v d=$tot_d 'BEGIN{
-  printf "Risparmio riferimento: %.1f%%\nRisparmio Diet Lumina: %.1f%%\n", 100*(1-r/o), 100*(1-d/o)}'
+  printf "Other tool saving:  %.1f%%\nDiet Lumina saving: %.1f%%\n", 100*(1-r/o), 100*(1-d/o)}'
 rm -rf "$OUT"

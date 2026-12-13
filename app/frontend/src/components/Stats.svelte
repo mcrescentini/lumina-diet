@@ -73,7 +73,7 @@
 <style>
   .page { flex: 1; padding: 20px 24px 28px; display: flex; flex-direction: column; gap: 14px; }
   .hero { text-align: center; padding: 26px; background: var(--surface); }
-  .num { font-size: 44px; font-weight: 750; color: var(--accent); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .num { font-size: 44px; font-weight: 750; color: var(--warm); letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
   .val { font-size: 20px; font-weight: 650; margin: 2px 0; }
   .small { font-size: 12px; }

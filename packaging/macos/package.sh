@@ -5,7 +5,7 @@
 #   packaging/macos/package.sh            -> dist/DietLumina-<ver>-macos-universal.dmg
 #
 # Runs on an Apple silicon Mac (the Intel half is cross-compiled). Needs the build tools
-# listed in docs/BUILDING.md; the libraries are built from packaging/deps/sources.
+# listed in README.md (Build); the libraries are built from packaging/deps/sources.
 #
 # Environment:
 #   ARCHS                     architectures to build (default "arm64 x86_64"; one value
@@ -29,7 +29,7 @@ echo "==> Tools"
 missing=()
 for t in cmake ninja pkg-config meson nasm go node npm wails lipo; do command -v "$t" >/dev/null || missing+=("$t"); done
 if [[ ${#missing[@]} -gt 0 ]]; then
-  echo "missing build tools: ${missing[*]} (see docs/BUILDING.md)"; exit 1
+  echo "missing build tools: ${missing[*]} (see README.md, Build)"; exit 1
 fi
 
 goarch() { case "$1" in arm64) echo arm64 ;; x86_64) echo amd64 ;; *) echo "unknown arch $1" >&2; exit 1 ;; esac; }
@@ -92,7 +92,7 @@ if [[ $# -gt 1 ]]; then
   done
 fi
 mkdir -p "$C/Resources/licenses"
-cp THIRD_PARTY_NOTICES.md "$C/Resources/"
+cp THIRD_PARTY_NOTICES.md LICENSE "$C/Resources/"
 packaging/collect-licenses.sh "$C/Resources/licenses"
 for bin in "$C/MacOS/"*; do
   otool -l "$bin" | grep -q "@executable_path/../Frameworks" || \

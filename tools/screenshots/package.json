@@ -1,0 +1,12 @@
+{
+  "name": "dietlumina-screenshots",
+  "private": true,
+  "type": "module",
+  "description": "Makes the README screenshots from the built UI with sample data.",
+  "scripts": {
+    "shoot": "node shoot.mjs"
+  },
+  "devDependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

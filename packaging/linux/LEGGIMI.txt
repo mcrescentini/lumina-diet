@@ -13,3 +13,7 @@ Requisito minimo: glibc 2.35 (Ubuntu 22.04, Debian 12, Fedora 36 o successivi).
 
 Video: la codifica HEVC usa la scheda grafica (VA-API per Intel/AMD, NVENC per NVIDIA).
 Senza, le foto funzionano ma i video no.
+
+Diet Lumina è software libero di Rootlabs, con licenza GNU GPL v3 o successiva:
+vedi share/doc/dietlumina/LICENSE e THIRD_PARTY_NOTICES.md. Codice sorgente:
+https://github.com/mcrescentini/lumina-diet

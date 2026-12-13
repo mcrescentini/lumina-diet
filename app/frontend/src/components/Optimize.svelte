@@ -287,11 +287,11 @@
   .progress-view { flex: 1; display: flex; flex-direction: column; gap: 14px; min-height: 0; }
   .headline { display: flex; align-items: center; gap: 14px; }
   .big { text-align: right; }
-  .num { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--accent); font-variant-numeric: tabular-nums; }
+  .num { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; color: var(--warm); font-variant-numeric: tabular-nums; }
   .small { font-size: 12px; }
   .err { color: var(--danger); }
   .meter { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
-  .fill { height: 100%; background: var(--accent); transition: width 0.25s ease-out; }
+  .fill { height: 100%; background: var(--gradient); transition: width 0.25s ease-out; }
   .note { margin: 0; font-size: 13px; }
   .list { flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 4px 0; }
   .item { display: flex; align-items: center; gap: 10px; padding: 6px 14px; font-size: 13px; }

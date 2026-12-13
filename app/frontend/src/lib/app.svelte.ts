@@ -3,7 +3,7 @@ import * as Svc from '../../wailsjs/go/main/Service'
 import type { config } from '../../wailsjs/go/models'
 import { setLanguage } from './i18n.svelte'
 
-export type Page = 'main' | 'automations' | 'stats' | 'settings' | 'about'
+export type Page = 'main' | 'automations' | 'stats' | 'settings'
 export type Mode = 'photos' | 'heic' | 'videos'
 
 export const ui = $state({
@@ -11,6 +11,7 @@ export const ui = $state({
   mode: 'photos' as Mode,
   settings: null as config.Settings | null,
   error: '' as string,
+  about: false, // the About window is open
 })
 
 export async function loadSettings() {

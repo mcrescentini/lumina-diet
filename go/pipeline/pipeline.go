@@ -18,6 +18,7 @@ import (
 	"dietlumina/go/config"
 	"dietlumina/go/engine"
 	"dietlumina/go/fsutil"
+	"dietlumina/go/i18n"
 	"dietlumina/go/store"
 )
 
@@ -469,12 +470,15 @@ func HumanBytes(n int64) string {
 	return fmt.Sprintf("%.1f %cB", float64(n)/float64(div), "KMGTPE"[exp])
 }
 
-// SummaryLine is a short human-readable summary (English; the UI localizes its own).
-func SummaryLine(s Summary) string {
+// SummaryLine is a short human-readable summary in English (used by the CLI).
+func SummaryLine(s Summary) string { return LocalSummary(s, "en") }
+
+// LocalSummary is SummaryLine in the given language ("it", "en"), for notifications.
+func LocalSummary(s Summary, lang string) string {
 	saved := s.BytesIn - s.BytesOut
 	pct := 0.0
 	if s.BytesIn > 0 {
 		pct = 100 * float64(saved) / float64(s.BytesIn)
 	}
-	return fmt.Sprintf("%d optimized, %d skipped, %d failed — saved %s (%.0f%%)", s.OK, s.Skipped, s.Failed, HumanBytes(saved), pct)
+	return i18n.T(lang, "summary", s.OK, s.Skipped, s.Failed, HumanBytes(saved), pct)
 }

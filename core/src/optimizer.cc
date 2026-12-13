@@ -83,7 +83,7 @@ LevelParams ParamsForLevel(int level) {
   switch (level) {
     // SSIMULACRA2 targets vs the decoded input. Recompressing an existing JPEG always
     // adds some requantization error, so ~90 is out of reach for noisy photos; these
-    // values were calibrated on camera JPEGs (see roadmaps/BENCHMARK.md).
+    // values were calibrated on camera JPEGs.
     case DL_LEVEL_MAX: return {88.5f, 1.4f, 0.25f, false, false};
     case DL_LEVEL_MEDIUM: return {81.0f, 3.0f, 0.4f, false, true};
     case DL_LEVEL_HIGH:

@@ -29,3 +29,6 @@ app/frontend/package.json.md5
 third_party/prefix/
 build-release/
 dist/
+
+# Screenshot tool
+/tools/screenshots/node_modules/
