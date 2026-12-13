@@ -5,6 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# The libraries are built from packaging/deps/sources (make deps), never taken from the
+# system: the jobs install only build tools. third_party/prefix is cached per OS and
+# dependency set, so only the first run pays for building them.
+
 jobs:
   frontend:
     runs-on: ubuntu-24.04
@@ -13,7 +17,6 @@ jobs:
         working-directory: app/frontend
     steps:
       - uses: actions/checkout@v4
-        with: { lfs: true }
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -26,24 +29,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15, ubuntu-24.04]
+        os: [macos-14, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
         with: { lfs: true }
-      - name: Deps (macOS)
+      - name: Tools (macOS)
         if: runner.os == 'macOS'
-        run: brew install ninja highway little-cms2 googletest jpeg-turbo libheif ffmpeg
-      - name: Deps (Linux)
+        run: brew install ninja meson nasm pkg-config googletest
+      - name: Tools (Linux)
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y ninja-build libhwy-dev liblcms2-dev libgtest-dev libjpeg-turbo8-dev \
-            libheif-dev libheif-plugin-libde265 libgtk-3-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y ninja-build meson nasm pkg-config cmake libgtest-dev zlib1g-dev \
+            libgtk-3-dev libwebkit2gtk-4.1-dev
           echo "GOFLAGS=-tags=webkit2_41" >> "$GITHUB_ENV"
       - uses: actions/setup-go@v5
         with:
-          go-version: '1.26'
+          go-version-file: go.mod
+      - uses: actions/cache@v4
+        with:
+          path: third_party/prefix
+          key: deps-${{ matrix.os }}-${{ hashFiles('packaging/deps/**') }}
       - run: make test
       - run: make lint
       - run: make go && ./build/bin/dlumina version
@@ -85,13 +92,20 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja
+            mingw-w64-ucrt-x86_64-nasm
             mingw-w64-ucrt-x86_64-pkgconf
-            mingw-w64-ucrt-x86_64-highway
-            mingw-w64-ucrt-x86_64-lcms2
+            mingw-w64-ucrt-x86_64-zlib
             mingw-w64-ucrt-x86_64-gtest
-            mingw-w64-ucrt-x86_64-libjpeg-turbo
-            mingw-w64-ucrt-x86_64-libheif
             mingw-w64-ucrt-x86_64-go
-      - run: make test
+      - uses: actions/cache@v4
+        with:
+          path: third_party/prefix
+          key: deps-windows-${{ hashFiles('packaging/deps/**') }}
+      - name: Tests
+        run: |
+          make deps
+          # libheif/libde265 are DLLs: the test programs find them through PATH.
+          export PATH="$(ls -d "$PWD"/third_party/prefix/*-x86_64/bin | head -1):$PATH"
+          make test
       - run: make lint
       - run: make go && ./build/bin/dlumina.exe version

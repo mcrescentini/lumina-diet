@@ -3,7 +3,6 @@
 /dist/
 /app/build/bin/
 /app/frontend/node_modules/
-/app/frontend/dist/
 *.o
 *.a
 *.dylib
@@ -28,7 +27,6 @@ app/frontend/dist/*
 app/frontend/package.json.md5
 third_party/prefix/
 build-release/
-dist/
 
 # Screenshot tool
 /tools/screenshots/node_modules/

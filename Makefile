@@ -8,7 +8,10 @@ export PKG_CONFIG_PATH := $(PREFIX)/lib/pkgconfig$(if $(PKG_CONFIG_PATH),:$(PKG_
 ifeq ($(OS),darwin)
 export PKG_CONFIG_LIBDIR := $(PREFIX)/lib/pkgconfig
 endif
+# rpath only on macOS/Linux; on Windows (MSYS2) the DLLs are found through PATH.
+ifeq (,$(findstring _nt,$(OS)))
 export CGO_LDFLAGS := -Wl,-rpath,$(PREFIX)/lib $(CGO_LDFLAGS)
+endif
 CMAKE_FLAGS ?= -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_PREFIX_PATH=$(PREFIX)
 
 .PHONY: all deps core go test test-core test-go lint clean mac linux
