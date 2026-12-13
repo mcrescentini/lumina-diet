@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Windows release build. Run inside an MSYS2 UCRT64 shell:
-#   pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,nasm,pkgconf,go,nsis,zlib} curl make diffutils zip
+#   pacman -S --needed mingw-w64-ucrt-x86_64-{toolchain,cmake,ninja,meson,nasm,pkgconf,go,nsis,zlib,amf-headers,libvpl} curl make diffutils zip
 #   Node.js: the official Windows installer (the MSYS2 nodejs breaks the UI bundler)
 #   go install github.com/wailsapp/wails/v2/cmd/wails@v2.17.1
 #   packaging/windows/package.sh
@@ -8,7 +8,8 @@
 # Dependencies are built from source (packaging/deps/build-deps.sh): the MSYS2 libheif
 # package links x265 (GPL) and many codecs we must not ship.
 # Environment: SIGN_CMD  optional command used to sign each .exe/.dll (e.g. SignPath or
-#              Azure Trusted Signing CLI); FFMPEG_DIR optional folder with LGPL ffmpeg.exe/ffprobe.exe
+#              Azure Trusted Signing CLI); FFMPEG_DIR optional folder with an LGPL ffmpeg.exe/ffprobe.exe
+#              to use instead of the one built here
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -21,6 +22,7 @@ DIST="$ROOT/dist"
 export PATH="$PATH:$(cygpath -u "$(go env GOPATH)")/bin"   # GOPATH is a Windows path
 
 packaging/deps/build-deps.sh
+[[ -n "${FFMPEG_DIR:-}" ]] || { packaging/deps/build-ffmpeg.sh; FFMPEG_DIR="$PREFIX/ffmpeg"; }
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 
 cmake -S . -B "$B" -G Ninja -DCMAKE_BUILD_TYPE=Release -DDL_BUILD_TESTS=OFF -DCMAKE_PREFIX_PATH="$PREFIX"
@@ -36,7 +38,7 @@ go build -trimpath -ldflags "-s -w" -o "$B/bin/dlumina.exe" ./cmd/dlumina
 OUT="$ROOT/app/build/bin"
 cp "$B/bin/dlumina-agent.exe" "$B/bin/dlumina.exe" "$OUT/"
 cp "$PREFIX/bin/libheif.dll" "$PREFIX/bin/libde265.dll" "$OUT/" 2>/dev/null || cp "$PREFIX"/bin/libheif*.dll "$PREFIX"/bin/libde265*.dll "$OUT/"
-[[ -n "${FFMPEG_DIR:-}" ]] && cp "$FFMPEG_DIR/ffmpeg.exe" "$FFMPEG_DIR/ffprobe.exe" "$OUT/"
+cp "$FFMPEG_DIR/ffmpeg.exe" "$FFMPEG_DIR/ffprobe.exe" "$OUT/"
 cp THIRD_PARTY_NOTICES.md "$OUT/"
 cp LICENSE "$OUT/LICENSE.txt"
 packaging/collect-licenses.sh "$OUT/licenses"
@@ -69,6 +71,7 @@ done
 if [[ -n "${SIGN_CMD:-}" ]]; then for f in "$OUT"/*.exe "$OUT"/*.dll; do $SIGN_CMD "$f"; done; fi
 
 "$OUT/dlumina.exe" version
+"$OUT/ffmpeg.exe" -hide_banner -version | head -1
 tmp="$(mktemp -d)"; cp core/tests/data/sample.heic "$tmp/"
 DLUMINA_CONFIG_DIR="$tmp/cfg" "$OUT/dlumina.exe" convert --out "$tmp/out" "$tmp/sample.heic" >/dev/null
 [[ -f "$tmp/out/sample.jpg" ]] || { echo "smoke test failed"; exit 1; }

@@ -14,6 +14,7 @@ source "$ROOT/packaging/deps/common.sh"
 PREFIX="${PREFIX:-$ROOT/third_party/prefix/$OS-$ARCH}"
 WORK="${WORK:-$ROOT/third_party/prefix/.work-$OS-$ARCH}"
 OUT="$PREFIX/ffmpeg"
+EXE=""; [[ "$OS" == mingw* || "$OS" == msys* ]] && EXE=.exe
 JOBS="${JOBS:-$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 4)}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 mkdir -p "$WORK" "$OUT"
@@ -53,11 +54,11 @@ if [[ ! -f "$PREFIX/.done-vmaf-$VMAF_VER" ]]; then
   touch "$PREFIX/.done-vmaf-$VMAF_VER"
 fi
 
-if [[ -f "$PREFIX/.done-ffmpeg-$FFMPEG_VER" && -x "$OUT/ffmpeg" && -x "$OUT/ffprobe" && "${1:-}" != "--force" ]]; then
+if [[ -f "$PREFIX/.done-ffmpeg-$FFMPEG_VER" && -x "$OUT/ffmpeg$EXE" && -x "$OUT/ffprobe$EXE" && "${1:-}" != "--force" ]]; then
   echo "ffmpeg $FFMPEG_VER ($ARCH) already built in $OUT"; exit 0
 fi
 # NVIDIA codec headers (MIT, headers only: NVENC is loaded from the driver at run time).
-if [[ "$OS" == linux && ! -f "$PREFIX/.done-nvcodec-$NVCODEC_VER" ]]; then
+if [[ "$OS" != darwin && ! -f "$PREFIX/.done-nvcodec-$NVCODEC_VER" ]]; then
   fetch "https://github.com/FFmpeg/nv-codec-headers/archive/refs/tags/n$NVCODEC_VER.tar.gz" nvcodec nv-codec-headers-$NVCODEC_VER.tar.gz
   make -C "$WORK/nvcodec" PREFIX="$PREFIX" install >/dev/null
   touch "$PREFIX/.done-nvcodec-$NVCODEC_VER"
@@ -70,7 +71,14 @@ case "$OS" in
   # VA-API (Intel/AMD) links the system libva, which comes with the GPU drivers it talks
   # to; NVENC is loaded at run time from the NVIDIA driver.
   linux)  HW=(--enable-vaapi --enable-nvenc --enable-ffnvcodec) ;;
-  mingw*|msys*) HW=(--enable-mediafoundation --enable-amf --enable-nvenc --enable-ffnvcodec --enable-libvpl) ;;
+  # Windows: Media Foundation (loaded at run time), NVENC and AMF (headers only, the
+  # driver is loaded at run time), Quick Sync through the libvpl dispatcher (MIT) when its
+  # static library is installed. Linked statically: ffmpeg.exe needs only system DLLs.
+  mingw*|msys*)
+    HW=(--enable-mediafoundation --enable-nvenc --enable-ffnvcodec)
+    [[ -f "$MINGW_PREFIX/include/AMF/core/Factory.h" ]] && HW+=(--enable-amf)
+    [[ -f "$MINGW_PREFIX/lib/libvpl.a" ]] && HW+=(--enable-libvpl)
+    EXTRA_LD="-static" ;;
 esac
 cd "$WORK/ffmpeg"
 ./configure ${FF_X[@]+"${FF_X[@]}"} --prefix="$OUT/install" --disable-gpl --disable-nonfree --disable-version3 \
@@ -79,10 +87,10 @@ cd "$WORK/ffmpeg"
   --pkg-config-flags=--static --extra-cflags="$ARCHFLAG" --extra-ldflags="$EXTRA_LD" \
   --extra-libs="$CXXLIB -lm" >/dev/null || { echo "ffmpeg configure failed:"; tail -40 ffbuild/config.log; exit 1; }
 make -j"$JOBS" >/dev/null
-cp ffmpeg ffprobe "$OUT/"
+cp "ffmpeg$EXE" "ffprobe$EXE" "$OUT/"
 touch "$PREFIX/.done-ffmpeg-$FFMPEG_VER"
 if [[ $CROSS == 0 || "$ARCH" == x86_64 ]]; then   # x86_64 runs under Rosetta
-  "$OUT/ffmpeg" -hide_banner -L 2>/dev/null | grep -qi "Lesser General Public License" || { echo "ffmpeg is not LGPL!"; exit 1; }
-  "$OUT/ffmpeg" -hide_banner -buildconf | grep -E "disable-gpl|enable-libvmaf"
+  "$OUT/ffmpeg$EXE" -hide_banner -L 2>/dev/null | grep -qi "Lesser General Public License" || { echo "ffmpeg is not LGPL!"; exit 1; }
+  "$OUT/ffmpeg$EXE" -hide_banner -buildconf | grep -E "disable-gpl|enable-libvmaf"
 fi
 echo "ffmpeg (LGPL, $ARCH) in $OUT"

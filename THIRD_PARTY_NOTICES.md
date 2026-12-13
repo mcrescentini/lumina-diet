@@ -60,6 +60,9 @@ or other codecs are enabled.
 |---|---|---|
 | FFmpeg (`ffmpeg`, `ffprobe`) | LGPL-2.1-or-later | Run as separate processes, never linked. Bundled builds are configured with `--disable-gpl --disable-nonfree --disable-version3` (see `packaging/deps/build-ffmpeg.sh`); sources in `packaging/deps/sources`. |
 | libvmaf (inside the bundled FFmpeg) | BSD-2-Clause-Patent | https://github.com/Netflix/vmaf |
+| nv-codec-headers (inside the bundled FFmpeg, Linux and Windows) | MIT | Headers only: NVENC is loaded from the NVIDIA driver at run time. https://github.com/FFmpeg/nv-codec-headers |
+| AMF headers (inside the bundled FFmpeg, Windows) | MIT | Headers only: AMF is loaded from the AMD driver at run time. https://github.com/GPUOpen-LibrariesAndSDKs/AMF |
+| libvpl dispatcher (inside the bundled FFmpeg, Windows) | MIT | Quick Sync; the Intel runtime comes with the driver. https://github.com/intel/libvpl |
 
 Video encoding uses only the encoders built into the operating system or GPU drivers
 (VideoToolbox, NVENC, Quick Sync, AMF, Media Foundation, VA-API), never x264 or x265.
