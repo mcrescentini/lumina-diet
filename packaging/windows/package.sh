@@ -17,7 +17,7 @@ OSID="$(uname -s | tr '[:upper:]' '[:lower:]')"
 PREFIX="$ROOT/third_party/prefix/$OSID-$ARCH"
 B="$ROOT/build-release/windows-$ARCH"
 DIST="$ROOT/dist"
-export PATH="$PATH:$(go env GOPATH)/bin"
+export PATH="$PATH:$(cygpath -u "$(go env GOPATH)")/bin"   # GOPATH is a Windows path
 
 packaging/deps/build-deps.sh
 export PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"

@@ -106,8 +106,8 @@ jobs:
       - name: Tests
         run: |
           make deps
-          # libheif/libde265 are DLLs: the test programs find them through PATH.
+          # libheif/libde265 are DLLs: the programs find them through PATH.
           export PATH="$(ls -d "$PWD"/third_party/prefix/*-x86_64/bin | head -1):$PATH"
           make test
-      - run: make lint
-      - run: make go && ./build/bin/dlumina.exe version
+          make lint
+          make go && ./build/bin/dlumina.exe version
