@@ -156,7 +156,12 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 DMG="$DIST/DietLumina-$VERSION-macos-$LABEL.dmg"
 rm -f "$DMG"
-hdiutil create -volname "Diet Lumina" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+# hdiutil fails now and then with "Resource busy" (Spotlight, other mounts): retry.
+for try in 1 2 3 4 5; do
+  hdiutil create -volname "Diet Lumina" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null && break
+  [[ $try == 5 ]] && { echo "hdiutil create failed"; exit 1; }
+  echo "hdiutil busy, retry $try"; sleep $((try * 5))
+done
 [[ "$SIGN_ID" != "-" ]] && codesign --sign "$SIGN_ID" --timestamp "$DMG"
 if [[ -n "${NOTARY_PROFILE:-}" ]]; then
   xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
