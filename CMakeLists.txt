@@ -13,6 +13,11 @@ option(DL_FUZZ "Build the libFuzzer target (clang only)" OFF)
 if(DL_ASAN AND NOT MSVC)
   add_compile_options(-fsanitize=address,undefined -fno-omit-frame-pointer)
   add_link_options(-fsanitize=address,undefined)
+  # GCC's -Wmaybe-uninitialized gives false positives inside libstdc++ (std::regex)
+  # under the sanitizers; keep it as a warning so -Werror does not stop the build.
+  if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    add_compile_options(-Wno-error=maybe-uninitialized)
+  endif()
 endif()
 
 # --- jpegli (vendored, static) ----------------------------------------------

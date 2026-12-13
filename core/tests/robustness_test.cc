@@ -2,6 +2,7 @@
 // hang or leak (run under -DDL_ASAN=ON in CI).
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <iterator>

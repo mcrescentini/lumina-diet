@@ -29,7 +29,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, ubuntu-24.04]
+        os: [macos-15, ubuntu-24.04]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -77,6 +77,8 @@ jobs:
 
   windows:
     runs-on: windows-2022
+    env:
+      GOFLAGS: -buildvcs=false   # MSYS2 git refuses the runner's checkout (other owner)
     defaults:
       run:
         shell: msys2 {0}
@@ -88,7 +90,7 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            make git
+            make git diffutils
             mingw-w64-ucrt-x86_64-toolchain
             mingw-w64-ucrt-x86_64-cmake
             mingw-w64-ucrt-x86_64-ninja

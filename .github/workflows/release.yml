@@ -15,7 +15,7 @@ permissions:
 jobs:
   macos:
     # One Universal DMG: the Intel half is cross-compiled on Apple silicon.
-    runs-on: macos-14
+    runs-on: macos-15
     env:
       MACOS_CERT_P12: ${{ secrets.MACOS_CERT_P12 }}
     steps:
@@ -82,6 +82,8 @@ jobs:
 
   windows:
     runs-on: windows-2022
+    env:
+      GOFLAGS: -buildvcs=false   # MSYS2 git refuses the runner's checkout (other owner)
     defaults:
       run:
         shell: msys2 {0}
@@ -93,7 +95,7 @@ jobs:
           msystem: UCRT64
           update: true
           install: >-
-            make git curl zip
+            make git curl zip diffutils
             mingw-w64-ucrt-x86_64-toolchain mingw-w64-ucrt-x86_64-cmake mingw-w64-ucrt-x86_64-ninja
             mingw-w64-ucrt-x86_64-nasm mingw-w64-ucrt-x86_64-pkgconf mingw-w64-ucrt-x86_64-go
             mingw-w64-ucrt-x86_64-nodejs mingw-w64-ucrt-x86_64-nsis mingw-w64-ucrt-x86_64-zlib
