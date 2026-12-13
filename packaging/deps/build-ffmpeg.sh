@@ -65,7 +65,7 @@ if [[ "$OS" != darwin && ! -f "$PREFIX/.done-nvcodec-$NVCODEC_VER" ]]; then
 fi
 
 fetch "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VER.tar.xz" ffmpeg ffmpeg-$FFMPEG_VER.tar.xz
-HW=(); CXXLIB=-lstdc++; EXTRA_LD=""
+HW=(); CXXLIB=-lstdc++; EXTRA_LD=""; THREADS=--enable-pthreads
 case "$OS" in
   darwin) HW=(--enable-videotoolbox --enable-audiotoolbox); CXXLIB=-lc++; EXTRA_LD="$ARCHFLAG" ;;
   # VA-API (Intel/AMD) links the system libva, which comes with the GPU drivers it talks
@@ -78,12 +78,14 @@ case "$OS" in
     HW=(--enable-mediafoundation --enable-nvenc --enable-ffnvcodec)
     [[ -f "$MINGW_PREFIX/include/AMF/core/Factory.h" ]] && HW+=(--enable-amf)
     [[ -f "$MINGW_PREFIX/lib/libvpl.a" ]] && HW+=(--enable-libvpl)
-    EXTRA_LD="-static" ;;
+    # Windows threads for FFmpeg itself (its pthreads check fails with MinGW); libvmaf still
+    # uses winpthreads, linked statically.
+    EXTRA_LD="-static"; THREADS=--enable-w32threads; CXXLIB="-lstdc++ -lpthread" ;;
 esac
 cd "$WORK/ffmpeg"
 ./configure ${FF_X[@]+"${FF_X[@]}"} --prefix="$OUT/install" --disable-gpl --disable-nonfree --disable-version3 \
   --disable-shared --enable-static --disable-doc --disable-debug --disable-ffplay \
-  --disable-autodetect --enable-pthreads --enable-zlib --enable-libvmaf ${HW[@]+"${HW[@]}"} \
+  --disable-autodetect $THREADS --enable-zlib --enable-libvmaf ${HW[@]+"${HW[@]}"} \
   --pkg-config-flags=--static --extra-cflags="$ARCHFLAG" --extra-ldflags="$EXTRA_LD" \
   --extra-libs="$CXXLIB -lm" >/dev/null || { echo "ffmpeg configure failed:"; tail -40 ffbuild/config.log; exit 1; }
 make -j"$JOBS" >/dev/null
