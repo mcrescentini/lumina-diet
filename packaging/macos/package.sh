@@ -13,6 +13,8 @@
 #   MACOSX_DEPLOYMENT_TARGET  minimum macOS (default 13.0, the oldest Go 1.27 supports)
 #   SIGN_ID                   codesign identity ("Developer ID Application: …"); default ad-hoc "-"
 #   NOTARY_PROFILE            notarytool keychain profile; when set the app and DMG are notarized
+#   APPLE_API_KEY_PATH, APPLE_API_KEY_ID, APPLE_API_ISSUER
+#                             App Store Connect API key (.p8): notarizes like NOTARY_PROFILE (CI)
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -20,6 +22,12 @@ ARCHS="${ARCHS:-arm64 x86_64}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-13.0}"
 T="$MACOSX_DEPLOYMENT_TARGET"
 SIGN_ID="${SIGN_ID:--}"
+NOTARY=()
+if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+  NOTARY=(--keychain-profile "$NOTARY_PROFILE")
+elif [[ -n "${APPLE_API_KEY_PATH:-}" && -n "${APPLE_API_KEY_ID:-}" && -n "${APPLE_API_ISSUER:-}" ]]; then
+  NOTARY=(--key "$APPLE_API_KEY_PATH" --key-id "$APPLE_API_KEY_ID" --issuer "$APPLE_API_ISSUER")
+fi
 VERSION="$(sed -n 's/.*"productVersion": *"\([^"]*\)".*/\1/p' app/wails.json)"
 DIST="$ROOT/dist"
 export PATH="$PATH:$(go env GOPATH)/bin"
@@ -141,10 +149,10 @@ for A in $ARCHS; do
   rm -rf "$tmp"
 done
 
-if [[ -n "${NOTARY_PROFILE:-}" ]]; then
+if [[ ${#NOTARY[@]} -gt 0 ]]; then
   echo "==> Notarize app"
   ditto -c -k --keepParent "$APP" "$OUTD/app.zip"
-  xcrun notarytool submit "$OUTD/app.zip" --keychain-profile "$NOTARY_PROFILE" --wait
+  xcrun notarytool submit "$OUTD/app.zip" ${NOTARY[@]+"${NOTARY[@]}"} --wait
   xcrun stapler staple "$APP"
 fi
 
@@ -163,8 +171,8 @@ for try in 1 2 3 4 5; do
   echo "hdiutil busy, retry $try"; sleep $((try * 5))
 done
 [[ "$SIGN_ID" != "-" ]] && codesign --sign "$SIGN_ID" --timestamp "$DMG"
-if [[ -n "${NOTARY_PROFILE:-}" ]]; then
-  xcrun notarytool submit "$DMG" --keychain-profile "$NOTARY_PROFILE" --wait
+if [[ ${#NOTARY[@]} -gt 0 ]]; then
+  xcrun notarytool submit "$DMG" ${NOTARY[@]+"${NOTARY[@]}"} --wait
   xcrun stapler staple "$DMG"
 fi
 (cd "$DIST" && shasum -a 256 "$(basename "$DMG")" | tee "$(basename "$DMG").sha256")
