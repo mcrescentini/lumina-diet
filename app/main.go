@@ -20,7 +20,7 @@ import (
 	wr "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-const appVersion = "0.9.0"
+const appVersion = "0.9.1"
 
 //go:embed all:frontend/dist
 var assets embed.FS

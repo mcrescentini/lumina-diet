@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.1
+
+- macOS: the DMG is signed with the Developer ID certificate and notarized by Apple, so it
+  opens without Gatekeeper warnings
+- Linux: .rpm package for Fedora; the private ffmpeg lives in /usr/lib/dietlumina
+
 ## 0.9.0 — first public release
 
 - Photos: JPEG recompression with jpegli, quality checked file by file with SSIMULACRA 2;
