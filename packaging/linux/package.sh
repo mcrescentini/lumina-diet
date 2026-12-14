@@ -6,6 +6,7 @@
 # Produces in dist/:
 #   dietlumina-<ver>-linux-<arch>.tar.gz   portable folder: run ./install.sh or bin/dietlumina
 #   dietlumina_<ver>_<arch>.deb
+#   dietlumina-<ver>-1.<arch>.rpm       Fedora and derivatives
 # Libraries (libheif, libde265) and ffmpeg/ffprobe are inside. Taken from the system, as
 # every Linux desktop app does: glibc, libstdc++, GTK 3 and WebKitGTK 4.1 (the window), libva
 # (hardware video encoding, installed with the GPU drivers).
@@ -86,10 +87,23 @@ install -m644 packaging/linux/README.txt "$PKG/README.txt"
 TGZ="$DIST/dietlumina-$VERSION-linux-$DEBARCH.tar.gz"
 tar -C "$B" --owner=0 --group=0 -czf "$TGZ" dietlumina
 
+echo "==> System layout (.deb and .rpm)"
+# Everything in /usr/lib/dietlumina, commands linked into /usr/bin. The bundled ffmpeg and
+# ffprobe stay private there: /usr/bin/ffmpeg belongs to the distribution's ffmpeg package.
+# The programs find ffmpeg and the agent next to their real path (os.Executable resolves
+# the /usr/bin links).
+SYS="$B/sysroot"; rm -rf "$SYS"; mkdir -p "$SYS/usr/lib/dietlumina" "$SYS/usr/bin"
+cp -a "$PKG"/bin "$PKG"/lib "$SYS/usr/lib/dietlumina/"
+cp -a "$PKG"/share "$SYS/usr/"
+for n in dietlumina dlumina dlumina-agent; do ln -s "../lib/dietlumina/bin/$n" "$SYS/usr/bin/$n"; done
+sed -i 's|^Exec=.*|Exec=/usr/bin/dietlumina %F|' "$SYS/usr/share/applications/dietlumina.desktop"
+SUMMARY="Lighter photos and videos, same look"
+DESCRIPTION="Optimizes JPEG photos, converts HEIC to JPEG and re-encodes videos, using a
+perceptual metric to keep the visual quality."
+
 echo "==> .deb"
-DEB="$B/deb"; rm -rf "$DEB"; mkdir -p "$DEB/DEBIAN" "$DEB/usr"
-cp -a "$PKG"/bin "$PKG"/lib "$PKG"/share "$DEB/usr/"
-sed -i 's|^Exec=.*|Exec=/usr/bin/dietlumina %F|' "$DEB/usr/share/applications/dietlumina.desktop"
+DEB="$B/deb"; rm -rf "$DEB"; mkdir -p "$DEB/DEBIAN"
+cp -a "$SYS/usr" "$DEB/"
 cat > "$DEB/DEBIAN/control" <<CTRL
 Package: dietlumina
 Version: $VERSION
@@ -99,9 +113,49 @@ Homepage: https://github.com/mcrescentini/lumina-diet
 Depends: libgtk-3-0, libwebkit2gtk-4.1-0, libva2, libva-drm2
 Section: graphics
 Priority: optional
-Description: Lighter photos and videos, same look
- Optimizes JPEG photos, converts HEIC to JPEG and re-encodes videos, using a
- perceptual metric to keep the visual quality.
+Description: $SUMMARY
+$(sed 's/^/ /' <<<"$DESCRIPTION")
 CTRL
 dpkg-deb --root-owner-group --build "$DEB" "$DIST/dietlumina_${VERSION}_${DEBARCH}.deb"
-(cd "$DIST" && sha256sum "$(basename "$TGZ")" "dietlumina_${VERSION}_${DEBARCH}.deb" | tee "SHA256SUMS-linux-$DEBARCH.txt")
+
+echo "==> .rpm"
+# Fedora and derivatives. Dependencies are written by hand (no automatic scan: the bundled
+# libraries are private and must not be offered to the rest of the system).
+RPMTOP="$B/rpm"; rm -rf "$RPMTOP"; mkdir -p "$RPMTOP"/{SPECS,RPMS,BUILD,BUILDROOT}
+RPMARCH="$ARCH"
+cat > "$RPMTOP/SPECS/dietlumina.spec" <<SPEC
+%define debug_package %{nil}
+%define __os_install_post %{nil}
+%define _build_id_links none
+Name:      dietlumina
+Version:   $VERSION
+Release:   1
+Summary:   $SUMMARY
+License:   GPL-3.0-or-later
+URL:       https://github.com/mcrescentini/lumina-diet
+Vendor:    Rootlabs
+BuildArch: $RPMARCH
+AutoReqProv: no
+Requires:  gtk3, webkit2gtk4.1, libva
+
+%description
+$DESCRIPTION
+
+%install
+mkdir -p %{buildroot}
+cp -a "$SYS/usr" %{buildroot}/
+
+%files
+/usr/bin/dietlumina
+/usr/bin/dlumina
+/usr/bin/dlumina-agent
+/usr/lib/dietlumina
+/usr/share/applications/dietlumina.desktop
+/usr/share/icons/hicolor/*/apps/dietlumina.png
+%doc /usr/share/doc/dietlumina
+SPEC
+rpmbuild -bb --quiet --define "_topdir $RPMTOP" --define "_rpmdir $DIST" \
+  --define "_build_name_fmt %%{NAME}-%%{VERSION}-%%{RELEASE}.%%{ARCH}.rpm" "$RPMTOP/SPECS/dietlumina.spec"
+RPM="$DIST/dietlumina-$VERSION-1.$RPMARCH.rpm"
+rpm -qip "$RPM" | sed -n '1,4p'; rpm -qpR "$RPM"
+(cd "$DIST" && sha256sum "$(basename "$TGZ")" "dietlumina_${VERSION}_${DEBARCH}.deb" "$(basename "$RPM")" | tee "SHA256SUMS-linux-$DEBARCH.txt")

@@ -8,7 +8,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
       build-essential ca-certificates curl xz-utils file pkg-config git python3-pip \
       nasm patchelf zlib1g-dev libgtk-3-dev libwebkit2gtk-4.1-dev libva-dev \
-      dpkg-dev \
+      dpkg-dev rpm \
  && rm -rf /var/lib/apt/lists/*
 RUN pip3 install --no-cache-dir cmake==3.31.6 ninja==1.11.1.1 meson==1.7.0
 RUN set -e; case "$(uname -m)" in x86_64) GA=amd64; NA=x64 ;; aarch64) GA=arm64; NA=arm64 ;; esac; \

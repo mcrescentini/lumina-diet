@@ -38,6 +38,7 @@ diventano in genere **più leggeri del 55–65%**. Nessun account, nessun carica
 | macOS 13 o successivo (Apple silicon e Intel) | `DietLumina-…-macos-universal.dmg` |
 | Windows 10/11 (64 bit) | `DietLumina-…-windows-x64-setup.exe` (installazione, senza diritti di amministratore) o `…-portable.zip` |
 | Ubuntu, Debian, Mint | `dietlumina_…_amd64.deb` (o `arm64`) |
+| Fedora e derivate | `dietlumina-…-1.x86_64.rpm` (o `aarch64`) |
 | Altri Linux (glibc 2.35 o successiva) | `dietlumina-…-linux-amd64.tar.gz` (o `arm64`): estrai ed esegui `./install.sh` |
 
 I pacchetti potrebbero non essere firmati. La prima volta che apri Diet Lumina:
@@ -126,7 +127,7 @@ clone.
 ```sh
 git clone https://github.com/mcrescentini/lumina-diet.git && cd lumina-diet
 make mac       # Mac Apple silicon -> dist/DietLumina-<ver>-macos-universal.dmg
-make linux     # qualsiasi computer con Docker -> dist/ .tar.gz e .deb per amd64 e arm64
+make linux     # qualsiasi computer con Docker -> dist/ .tar.gz, .deb e .rpm per amd64 e arm64
 make deps && make && make test && (cd app && wails dev)   # sviluppo
 ```
 

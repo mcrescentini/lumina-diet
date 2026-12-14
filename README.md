@@ -38,6 +38,7 @@ level. No account, no upload, no telemetry.
 | macOS 13 or later (Apple silicon and Intel) | `DietLumina-…-macos-universal.dmg` |
 | Windows 10/11 (64-bit) | `DietLumina-…-windows-x64-setup.exe` (installer, no admin rights) or `…-portable.zip` |
 | Ubuntu, Debian, Mint | `dietlumina_…_amd64.deb` (or `arm64`) |
+| Fedora and derivatives | `dietlumina-…-1.x86_64.rpm` (or `aarch64`) |
 | Other Linux (glibc 2.35 or later) | `dietlumina-…-linux-amd64.tar.gz` (or `arm64`): unpack and run `./install.sh` |
 
 The packages may not be code-signed. The first time you open Diet Lumina:
@@ -122,7 +123,7 @@ cloning.
 ```sh
 git clone https://github.com/mcrescentini/lumina-diet.git && cd lumina-diet
 make mac       # Apple silicon Mac -> dist/DietLumina-<ver>-macos-universal.dmg
-make linux     # any computer with Docker -> dist/ .tar.gz and .deb for amd64 and arm64
+make linux     # any computer with Docker -> dist/ .tar.gz, .deb and .rpm for amd64 and arm64
 make deps && make && make test && (cd app && wails dev)   # development
 ```
 
